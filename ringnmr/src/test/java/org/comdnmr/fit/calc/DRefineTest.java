@@ -13,6 +13,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.math3.optim.PointValuePair;
+import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.comdnmr.data.DataIO;
 import org.comdnmr.data.DynamicsSource;
 import org.comdnmr.datasets.ParameterSet;
@@ -357,19 +358,21 @@ public class DRefineTest {
         }
 
         double tau = 10.0;
-        double lambdaScale = 1.0;
-        double stringency = 1.0;
+        double lambdaScale = 32.0;
+        double stringency = 0.5;
+        boolean fitTauM = true;
 
         FitSpec.Builder<?> builder;
         builder = new RegularizationFitSpec.Builder()
                 .useMedian(true)
                 .lambdaScale(lambdaScale)
-                .fitTauM(true)
+                .fitTauM(fitTauM)
                 .tauM(10.1)
                 .tauMFraction(0.5)
                 .stringency(stringency)
-                .complexityMode(FitSpec.ComplexityMode.PARAMETER)
-                .nReplicates(1);
+                .bootstrapMode(FitSpec.BootstrapMode.PARAMETRIC)
+                .complexityMode(FitSpec.ComplexityMode.HYBRID)
+                .nReplicates(10);
 
         FitSpec fitSpec = builder.build();
         Map<String, OrderParSet> orderParSetMap = new ConcurrentHashMap<>();
@@ -384,7 +387,9 @@ public class DRefineTest {
         double[] parValues = null;
         int iter = -1;
         List<String> rowInfo = new ArrayList<>();
-        for (int s = 0; s < 10; s++) {
+        int nSeeds = 10;
+        Map<String, ModelFitResult[]> fitResults = new HashMap<>();
+        for (int s = 0; s < nSeeds; s++) {
             iter++;
             var mol = MoleculeFactory.getActive();
             if (mol != null) {
@@ -393,14 +398,15 @@ public class DRefineTest {
                     atom.getRelaxationData().clear();     // exact accessor name may differ
                 }
             }
-            MFModelIso2sf model = new MFModelIso2sf(true, tau, 0.25, false);
+            MFModelIso2sf model = new MFModelIso2sf(fitTauM, tau, 0.25, false);
             parNames = model.getParNames();
             var data = getData("src/test/data/trial_relax_n0.5_s" + s + ".csv");
             for (var d : data.entrySet()) {
                 String key = d.getKey();
-                if (!key.equals("1:44.N")) {
-                    //continue;
+                if (!key.equals("1:37.N")) {
+                    continue;
                 }
+                ModelFitResult[] modelFitResults = fitResults.computeIfAbsent(key, k -> new ModelFitResult[nSeeds]);
                 Integer residueNum = Integer.valueOf(key.split(":")[1].split("\\.")[0]);
                 ParameterSet parameterSet = parameterSetMap.get(residueNum);
                 parValues = getCurrentTruePars(parameterSet);
@@ -421,24 +427,30 @@ public class DRefineTest {
                 relaxFit.setRelaxData(key, molDataValues);
                 molDataValues.setTestModel(model);
 
+                ModelFitResult fitResult = fitSpec.fit(key, molDataValues, orderParSetMap);
+                modelFitResults[s] = fitResult;
                 RegularizationFitSpec.FitOnceResult fitOnceResult = ((RegularizationFitSpec) fitSpec).doFit(model, relaxFit, molDataValues, key, null, nTry);
 
 
                 if (true) {
+                    System.out.println("FIT " +  fitResult.orderPar().toString());
                     Score score = fitOnceResult.score();
                     double[] crlb = fitOnceResult.crlb();
 
                     int kS = MFModelIso2sf.ORDERPARS.TAUS.index();
+                    int kSs2 = MFModelIso2sf.ORDERPARS.SS2.index();
                     double cS = crlb[kS];
-                    double tM = score.getPars()[0];
-                    double sf2 = score.getPars()[1];
-                    double tF = score.getPars()[2];
-                    double ss2 = score.getPars()[3];
-                    double tS = score.getPars()[4];
+                    double cSs2 = crlb[kSs2];
+                    int start = fitTauM ? 1 : 0;
+                    double tM = fitTauM ? score.getPars()[0] : 10.0;
+                    double sf2 = score.getPars()[start];
+                    double tF = score.getPars()[start+1];
+                    double ss2 = score.getPars()[start+2];
+                    double tS = score.getPars()[start+3];
                     double snrS = (cS > 0.0 && !Double.isInfinite(cS)) ? tS / cS : 0.0;
 
-                    System.out.printf("CRLBDIAG key %s try %d tauS %.6f cS %.6e snrS %.4f ss2 %.6f tauF %.6f sf2 %.6f tauM %.6f keep %s rms %.3f%n",
-                            key, 0, tS, cS, snrS, ss2, tF, sf2, tM,
+                    System.out.printf("CRLBDIAG key %s try %d tauS %.6f cS %.6e snrS %.4f ss2 %.6f css2 %.6f tauF %.6f sf2 %.6f tauM %.6f keep %s rms %.3f%n",
+                            key, 0, tS, cS, snrS, ss2, cSs2, tF, sf2, tM,
                             (snrS < lambdaScale ? "WOULD_SNAP" : "keep"), score.rms());
                 }
 
@@ -448,6 +460,24 @@ public class DRefineTest {
 
             }
         }
+
+        for (var entry : fitResults.entrySet()) {
+            String key = entry.getKey();
+            ModelFitResult[] modelFitResults = entry.getValue();
+            for (String par : parNames) {
+                DescriptiveStatistics dStat = new DescriptiveStatistics();
+                DescriptiveStatistics eStat = new DescriptiveStatistics();
+                for (int i = 0; i < modelFitResults.length; i++) {
+                    ModelFitResult modelFitResult = modelFitResults[i];
+                    Double v = modelFitResult.orderPar().getValue(par);
+                    Double err = modelFitResult.orderPar().getError(par);
+                    dStat.addValue(v);
+                    eStat.addValue(err);
+                }
+                System.out.printf("%7s %7.4f %7.4f %7.4f\n", par, dStat.getMean(), dStat.getStandardDeviation(), eStat.getPercentile(50));
+            }
+        }
+
         for (var name : parNames) {
             System.out.printf("%s ", name);
         }
@@ -456,7 +486,6 @@ public class DRefineTest {
             System.out.printf("%.4f ", v);
         }
         System.out.println("0.0");
-
         for (int i=0;i<rowInfo.size();i++) {
             Score score = results.get(i);
             for (double v : score.getPars()) {
