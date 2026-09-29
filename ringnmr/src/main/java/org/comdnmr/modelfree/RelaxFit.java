@@ -435,7 +435,7 @@ public class RelaxFit {
         double[][][] cov = molData.getCovariance();
         CRLBCalc crlbCalc = new CRLBCalc();
         testModel.pars(start);
-        return crlbCalc.cramerRao(testModel, jValues[0], cov, true);
+        return crlbCalc.cramerRao(testModel, jValues[0], cov, testModel.fitTau());
     }
 
     double[] calcDeltaSqJ(MolDataValues molData, double[] resPars, MFModel testModel, boolean report) {
