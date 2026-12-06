@@ -1,0 +1,15 @@
+.bottom-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default transparent transparent transparent;
+}
+
+.control-row {
+    -fx-alignment: center-left;
+    -fx-spacing: 24;          /* gap between pairs */
+    -fx-padding: 4 8 4 8;
+}
+
+.control-pair {
+    -fx-alignment: center-left;
+    -fx-spacing: 6;           /* gap between a label and its control */
+}

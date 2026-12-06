@@ -17,6 +17,7 @@
  */
 package org.comdnmr.gui;
 
+import atlantafx.base.theme.PrimerLight;
 import javafx.application.Application;
 import javafx.application.HostServices;
 import javafx.application.Platform;
@@ -47,6 +48,7 @@ public class MainApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
+        Application.setUserAgentStylesheet(new PrimerLight().getUserAgentStylesheet());  // or your theme
         PyController controller = PyController.create(stage);
         Platform.setImplicitExit(true);
         hostServices = getHostServices();

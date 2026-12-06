@@ -15,6 +15,7 @@
 <?import org.comdnmr.gui.ValidatedIntegerTextField?>
 <?import org.comdnmr.gui.XYPlotDataPane?>
 
+<?import atlantafx.base.controls.Spacer?>
 <BorderPane styleClass="mainFxmlClass"
             xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
             prefWidth="1024" prefHeight="900"
@@ -275,36 +276,50 @@
     </right>
     <left>
     </left>
-    <bottom>
-        <VBox>
-            <ToolBar BorderPane.alignment="CENTER">
-                <Button text="New Chart" onAction="#addChart" fx:id="addChart"/>
-                <Button text="Remove Active Chart" onAction="#removeChart" fx:id="removeChart"/>
-                <Button text="Clear Active Chart" onAction="#clearChart" fx:id="clearChart"/>
-                <MenuButton text="Add Experimental Data" fx:id="experimentalDataAxisMenu"/>
-                <MenuButton text="Add Molecule Data" fx:id="moleculeDataAxisMenu"/>
-                <MenuButton text="Add Group" fx:id="groupsMenu">
-                    <items>
-                        <MenuItem text="T1/T2/NOE" onAction="#showT1T2NoeData"/>
-                        <MenuItem text="ModelFree Pars" onAction="#showModelFreeData"/>
-                        <MenuItem text="ModelFree Pars - S2" onAction="#showModelFreeDataS2"/>
-                        <MenuItem text="ModelFree Pars - Tau" onAction="#showModelFreeDataTau"/>
-                    </items>
-                </MenuButton>
-                <MenuButton text="Order Par Sets" fx:id="orderParSetAxisMenu"/>
-            </ToolBar>
+        <bottom>
+            <VBox  fx:id="bottomBar" styleClass="bottom-bar" stylesheets="@/styles/bottom-bar.css">
+                <!-- Row 1: position + zoom -->
+                <HBox styleClass="control-row">
+                    <HBox styleClass="control-pair" HBox.hgrow="ALWAYS">
+                        <Label text="Position" styleClass="text-muted"/>
+                        <ScrollBar fx:id="barScaleScrollBar" HBox.hgrow="ALWAYS"
+                                   minWidth="200" maxWidth="Infinity"
+                                   value="500" max="1000" visibleAmount="100"/>
+                    </HBox>
+                    <HBox styleClass="control-pair">
+                        <Label text="Zoom" styleClass="text-muted"/>
+                        <Slider fx:id="barScaleSlider" prefWidth="250" styleClass="small"
+                                min="1.0" max="20.0" value="1.0"/>
+                    </HBox>
+                </HBox>
 
-            <HBox>
-                <ToolBar fx:id="navigatorToolBar" BorderPane.alignment="CENTER"/>
-                <StatusBar fx:id="statusBar" HBox.hgrow="ALWAYS"/>
-                <Pane prefWidth="20"/>
-                <ScrollBar fx:id="barScaleScrollBar" prefWidth="250"
-                           value="500" max="1000" visible="1000"/>
-                <Pane prefWidth="20"/>
-                <Slider fx:id="barScaleSlider" prefWidth="250" min="1.0" max="20.0" value="1.0"/>
-            </HBox>
-        </VBox>
-    </bottom>
+                <!-- Row 2: navigator + status -->
+                <HBox alignment="CENTER_LEFT">
+                    <ToolBar fx:id="navigatorToolBar"/>
+                    <StatusBar fx:id="statusBar" HBox.hgrow="ALWAYS"/>
+                </HBox>
+
+                <!-- Row 3: chart actions -->
+                <ToolBar>
+                    <Button fx:id="addChart" text="New Chart" onAction="#addChart"/>
+                    <Button fx:id="removeChart" text="Remove Active Chart" onAction="#removeChart"/>
+                    <Button fx:id="clearChart" text="Clear Active Chart" onAction="#clearChart"/>
+                    <Separator orientation="VERTICAL"/>
+                    <MenuButton fx:id="experimentalDataAxisMenu" text="Add Experimental Data"/>
+                    <MenuButton fx:id="moleculeDataAxisMenu" text="Add Molecule Data"/>
+                    <MenuButton fx:id="groupsMenu" text="Add Group">
+                        <items>
+                            <MenuItem text="T1/T2/NOE" onAction="#showT1T2NoeData"/>
+                            <MenuItem text="ModelFree Pars" onAction="#showModelFreeData"/>
+                            <MenuItem text="ModelFree Pars - S2" onAction="#showModelFreeDataS2"/>
+                            <MenuItem text="ModelFree Pars - Tau" onAction="#showModelFreeDataTau"/>
+                        </items>
+                    </MenuButton>
+                    <Spacer/>
+                    <MenuButton fx:id="orderParSetAxisMenu" text="Order Par Sets"/>
+                </ToolBar>
+            </VBox>
+        </bottom>
 
 
 </BorderPane>
