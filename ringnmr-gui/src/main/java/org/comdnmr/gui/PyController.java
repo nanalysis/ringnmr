@@ -17,8 +17,7 @@
  */
 package org.comdnmr.gui;
 
-import de.jensd.fx.glyphs.GlyphsDude;
-import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
+import atlantafx.base.theme.Styles;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -46,6 +45,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -64,6 +64,9 @@ import org.comdnmr.util.CoMDPreferences;
 import org.comdnmr.util.ProcessingStatus;
 import org.controlsfx.control.StatusBar;
 import org.controlsfx.dialog.ExceptionDialog;
+import org.kordamp.ikonli.IkonHandler;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.nmrfx.chart.Axis;
 import org.nmrfx.chart.DataSeries;
 import org.nmrfx.chart.XYEValue;
@@ -100,6 +103,20 @@ import static org.comdnmr.gui.MainApp.primaryStage;
 public class PyController implements Initializable {
 
     public static PyController mainController;
+
+    static {
+        for (IkonHandler handler : ServiceLoader.load(IkonHandler.class)) {
+            if (handler.supports(Feather.INFO.getDescription())) {
+                Font loaded = Font.loadFont(handler.getFontResource().toExternalForm(), 12);
+                break;
+            }
+        }
+    }
+
+    @FXML
+    public VBox bottomBar;
+
+
     ResidueChart activeChart;
     Stage stage;
     List<ResidueChart> barCharts = new ArrayList<>();
@@ -401,6 +418,12 @@ public class PyController implements Initializable {
         mainController = this;
         makeAxisMenu();
         orderParSetAxisMenu.showingProperty().addListener(e -> addOrderParSetsToAxisMenu());
+        URL css = getClass().getResource("/styles/bottom-bar.css");
+        if (css != null) {
+            bottomBar.getStylesheets().add(css.toExternalForm());
+        } else {
+            System.err.println("bottom-bar.css not found");
+        }
 
         if (getFittingMode().equals("cpmg")) {
             simControls = new CPMGControls();
@@ -1130,16 +1153,16 @@ public class PyController implements Initializable {
         ArrayList<Button> buttons = new ArrayList<>();
         Button bButton;
 
-        bButton = GlyphsDude.createIconButton(FontAwesomeIcon.FAST_BACKWARD, "", iconSize, fontSize, ContentDisplay.GRAPHIC_ONLY);
+        bButton = GUIUtils.firstItemButton();
         bButton.setOnAction(this::firstResidue);
         buttons.add(bButton);
-        bButton = GlyphsDude.createIconButton(FontAwesomeIcon.BACKWARD, "", iconSize, fontSize, ContentDisplay.GRAPHIC_ONLY);
+        bButton = GUIUtils.previousItemButton();
         bButton.setOnAction(this::previousResidue);
         buttons.add(bButton);
-        bButton = GlyphsDude.createIconButton(FontAwesomeIcon.FORWARD, "", iconSize, fontSize, ContentDisplay.GRAPHIC_ONLY);
+        bButton = GUIUtils.nextItemButton();
         bButton.setOnAction(this::nextResidue);
         buttons.add(bButton);
-        bButton = GlyphsDude.createIconButton(FontAwesomeIcon.FAST_FORWARD, "", iconSize, fontSize, ContentDisplay.GRAPHIC_ONLY);
+        bButton = GUIUtils.lastItemButton();
         bButton.setOnAction(this::lastResidue);
         buttons.add(bButton);
         SplitMenuButton splitMenuButton = new SplitMenuButton();
@@ -1148,8 +1171,15 @@ public class PyController implements Initializable {
         MenuItem resetItem = new MenuItem("Reset");
         resetItem.setOnAction(e -> resetRemove());
         splitMenuButton.getItems().addAll(undoItem, resetItem);
-        splitMenuButton.setGraphic(GlyphsDude.createIcon(FontAwesomeIcon.REMOVE));
+        FontIcon deleteIcon = GUIUtils.createIcon(Feather.MINUS_CIRCLE);
+        deleteIcon.setIconSize(12);
+        splitMenuButton.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        splitMenuButton.setGraphic(deleteIcon);
         splitMenuButton.setOnAction(this::removeItem);
+        splitMenuButton.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        splitMenuButton.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.SMALL);
+        deleteIcon.setIconSize(12);
+
 
         navigatorToolBar.getItems().addAll(buttons);
         navigatorToolBar.getItems().add(splitMenuButton);
