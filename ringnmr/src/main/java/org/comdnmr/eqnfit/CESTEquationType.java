@@ -46,7 +46,7 @@ public interface CESTEquationType extends EquationType {
     }
 
     @Override
-    default double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+    default double[] guess(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
         double[] guesses;
         if (Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())) {
             guesses = ANNguess(xValues, yValues, map, idNums, nID);

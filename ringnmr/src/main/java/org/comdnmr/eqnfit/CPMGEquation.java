@@ -46,7 +46,6 @@ import static org.comdnmr.util.traindata.DataGenerator.getInterpolatedProfile;
  * @author Bruce Johnson
  */
 public enum CPMGEquation implements EquationType {
-
     NOEX("NOEX", 0, "R2") {
         @Override
         public double calculate(double[] par, int[] map, double[] x, int idNum) {
@@ -779,15 +778,23 @@ public enum CPMGEquation implements EquationType {
     }
 
     @Override
-    public double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+    public double[] guess(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
         double[] guess;
         if (
             Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
             && (getName() != "NOEX")
         ) {
             try {
-                guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
-            } catch (IOException exe) {
+                CpmgNetGuesser guesser = CpmgNetGuesser.getGuesser();
+                String[] fixNames = new String[parNames.length];
+                int k = 0;
+                for (String par : parNames) {
+                   fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
+                   k++;
+                }
+                guess = guesser.guess(getName(), fixNames, xValues, yValues, errValues, map, idNums, nID);
+              //  guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
+            } catch (Exception exe) {
                 // Fallback to guessing uing rubric
                 guess = guessRubric(xValues, yValues, map, idNums, nID);
             };
@@ -797,7 +804,35 @@ public enum CPMGEquation implements EquationType {
         return guess;
     }
 
-    // Will not be called: Is overridden by all enums (see above)
+    public List<double[]> guesses(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
+        double[] guess;
+        if (
+                Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
+                        && (getName() != "NOEX")
+        ) {
+            try {
+                CpmgNetGuesser guesser = CpmgNetGuesser.getGuesser();
+                String[] fixNames = new String[parNames.length];
+                int k = 0;
+                for (String par : parNames) {
+                    fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
+                    k++;
+                }
+                List<double[]> guesses = guesser.guessCandidates(getName(), fixNames, xValues, yValues, errValues, map, idNums, nID, 5);
+                return guesses;
+            } catch (Exception exe) {
+                // Fallback to guessing uing rubric
+                guess = guessRubric(xValues, yValues, map, idNums, nID);
+            };
+        } else {
+            guess = guessRubric(xValues, yValues, map, idNums, nID);
+        }
+        return List.of(guess);
+
+    }
+
+
+        // Will not be called: Is overridden by all enums (see above)
     public double[] guessRubric(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
         return new double[0];
     }
@@ -810,6 +845,15 @@ public enum CPMGEquation implements EquationType {
     public double[] guessNeuralNetwork(
         double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID
     ) throws IOException {
+        for (int i = 0;i<yValues.length;i++) {
+            System.out.printf("%d %.2f %.2f %.2f %.2f %.2f %d\n",i, xValues[0][i], xValues[1][i], xValues[2][i], xValues[3][i], yValues[i],idNums[i]);
+        }
+        for (int i=0;i<map.length;i++) {
+            for (int j=0;j<map[i].length;j++) {
+                System.out.print(map[i][j] + " ");
+            }
+            System.out.println();
+        }
         NNDataCPMG data = new NNDataCPMG(xValues, yValues, map, idNums, maxProfileSize);
         NetworkLoader networkLoader = NetworkLoader.getNetworkLoader();
         double[] guess = new double[getNPars(map)];

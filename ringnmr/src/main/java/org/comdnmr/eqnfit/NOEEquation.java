@@ -43,7 +43,7 @@ public enum NOEEquation implements EquationType {
         }
 
         @Override
-        public double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+        public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
             int nPars = ExpFitFunction.getNPars(map);
             double[] guesses = new double[nPars];
             for (int id = 0; id < map.length; id++) {

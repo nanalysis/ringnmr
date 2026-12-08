@@ -22,6 +22,8 @@
  */
 package org.comdnmr.eqnfit;
 
+import java.util.List;
+
 /**
  *
  * @author Bruce Johnson
@@ -59,7 +61,12 @@ public interface EquationType {
         }
     }
 
-    double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID);
+    double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID);
+
+    default List<double[]> guesses(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
+        double[] guess = guess(xValues, yValues, errValues, map, idNums, nID);
+        return List.of(guess);
+    }
 
     double[][] boundaries(double[] guesses, double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID);
 

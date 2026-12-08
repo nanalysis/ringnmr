@@ -45,6 +45,18 @@ public class DataGenerator {
     private final JsonNode config;
     private final int nDatasets;
     private final int nNoiseDuplicates;
+
+    // >>> NPZ SHARD OUTPUT (optional "npz" block in the config) >>>
+    private final JsonNode npzConfig;
+    // one builder per split ("train", "validation", "test") when out_dir contains {split}, else one ("all")
+    private Map<String, NpzShardBuilder> shardBuilders;
+    private NpzShardBuilder shardBuilder;   // builder for the dataset currently being generated
+    // <<<
+
+    private final Random random = new Random();
+    private final NormalDistribution standardNormal = new NormalDistribution(0.0, 1.0);
+    // parameter samplers that draw uniformly in ln(value) (4th element "log" in the enum entry)
+    private final Set<Sampler> logUniformSamplers = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Pattern R1Matcher = Pattern.compile("^R1.*");
     private final Pattern R2Matcher = Pattern.compile("^R2.*");
 
@@ -93,6 +105,8 @@ public class DataGenerator {
         dataDirectoryTemplate = StringSubstitutor.replace(dataDirectoryTemplate, sub, "{", "}");
 
         dataPathTemplate = config.get("ring_data_path").asText();
+
+        npzConfig = config.get("npz");
     }
 
     public String getDataDirectory() {
@@ -175,6 +189,27 @@ public class DataGenerator {
         setDepSize(dependantGenerators);
         setXSize(constantSamplers);
 
+        // >>> NPZ SHARD OUTPUT >>>
+        List<String> condFeatureNames = null;
+        boolean npzOnly = false;
+        shardBuilder = null;
+        shardBuilders = new LinkedHashMap<>();
+        double testFraction = config.path("test_fraction").asDouble(0.0);
+        double validationFraction = config.path("validation_fraction").asDouble(0.0);
+        if (npzConfig != null) {
+            condFeatureNames = jsonStringList(npzConfig.get("cond_features"));
+            if (npzConfig.get("out_dir").asText().contains("{split}")) {
+                for (String split : new String[]{"train", "validation", "test"}) {
+                    shardBuilders.put(split, makeShardBuilder(parameterSamplers, condFeatureNames, split));
+                }
+            } else {
+                shardBuilders.put("all", makeShardBuilder(parameterSamplers, condFeatureNames, "all"));
+            }
+            // npz_only: skip the in-memory lists and spline interpolation (saves memory and time)
+            npzOnly = npzConfig.path("npz_only").asBoolean(false);
+        }
+        // <<<
+
         // >>> CONSTRUCT LISTS TO STORE DATASETS >>>
         DataList<List<Double>> xValueList = new DataList<>(xValuesSampler.name);
 
@@ -192,19 +227,63 @@ public class DataGenerator {
 
         int[][] map = makeMaps(parameterSamplers);
 
+        // Fraction of datasets in which every condition gets its own, independently
+        // sampled x values (default 0: all conditions share one set, as before).
+        double xIndependentProb = experimentInfo.path("x_values_independent_prob").asDouble(0.0);
+        if (xIndependentProb > 0.0 && !npzOnly) {
+            throw new RuntimeException(
+                "x_values_independent_prob > 0 requires npz.npz_only = true: "
+                + "the original output format stores a single x array per dataset");
+        }
+
         for (int n = 0; n < this.nDatasets; n++) {
+            // Sorted ascending: RelaxationRateGenerator assumes variables.get(0) is the lowest field
+            List<Double> variables = new ArrayList<>(variableSampler.sample());
+            Collections.sort(variables);
+
             List<Double> xValues = xValuesSampler.sample();
-            List<Double> variables = variableSampler.sample();
+            boolean independentX = random.nextDouble() < xIndependentProb;
+            List<List<Double>> xPerCondition = new ArrayList<>();
+            for (int c = 0; c < varSize; c++) {
+                xPerCondition.add((c == 0 || !independentX) ? xValues : xValuesSampler.sample());
+            }
+
             List<Double> constants = sampleConstants(constantSamplers);
             List<List<Double>> dependants = generateDependants(variables, dependantGenerators);
 
             double[] par = makePar(parameterSamplers, variables);
-            double[][][] x = makeX(xValues, variables, constants, dependants);
+
+            // Choose the split once per dataset, so all noise duplicates of a parameter set land
+            // in the same split (otherwise validation would contain near-copies of training data)
+            if (shardBuilders.size() > 1) {
+                double r = random.nextDouble();
+                String split = r < testFraction ? "test"
+                             : r < testFraction + validationFraction ? "validation" : "train";
+                shardBuilder = shardBuilders.get(split);
+            } else if (shardBuilders.size() == 1) {
+                shardBuilder = shardBuilders.values().iterator().next();
+            }
+
+            double[][][] x = makeX(xPerCondition, variables, constants, dependants);
             List<List<Double>> profiles = makeProfiles(cls, par, map, x);
 
             for (int p = 0; p < nNoiseDuplicates; p++) {
-                List<List<Double>> noise = makeNoise(experimentInfo, profiles);
+                List<List<Double>> sigmas = new ArrayList<>();   // noise sd per point, per profile
+                List<List<Double>> noise = makeNoise(experimentInfo, profiles, sigmas);
                 List<List<Double>> profilesNoisy = sumTwoDLists(profiles, noise);
+
+                // >>> NPZ SHARD OUTPUT >>>
+                if (shardBuilder != null) {
+                    addToShard(xPerCondition, profilesNoisy, sigmas, variables, dependants, constants,
+                               variableSampler, dependantGenerators, constantSamplers,
+                               parameterSamplers, par, condFeatureNames);
+                }
+                if (npzOnly) {
+                    printMilestoneMessage(n, p);
+                    continue;
+                }
+                // <<<
+
                 List<List<Double>> profilesInterpolated = makeProfilesInterpolated(profilesNoisy, xValues);
 
                 profileList.add(profiles);
@@ -219,6 +298,10 @@ public class DataGenerator {
                 appendToListOfDataLists(constantLists, constants);
                 printMilestoneMessage(n, p);
             }
+        }
+
+        for (NpzShardBuilder builder : shardBuilders.values()) {
+            builder.flush();
         }
 
         printCompleteMessage();
@@ -324,7 +407,19 @@ public class DataGenerator {
             String parameterName = parameterInfo.get(0).asText();
             double parameterMin = parameterInfo.get(1).asDouble();
             double parameterMax = parameterInfo.get(2).asDouble();
-            parameterSamplers.add(new RandomDoubleSampler(parameterName, parameterMin, parameterMax, 1, 1));
+            // Optional 4th element "log": sample uniformly in ln(value) instead of in value
+            boolean logUniform = parameterInfo.size() > 3 && parameterInfo.get(3).asText().equalsIgnoreCase("log");
+            if (logUniform) {
+                if (parameterMin <= 0.0) {
+                    throw new RuntimeException("log-uniform parameter " + parameterName + " needs min > 0");
+                }
+                Sampler sampler = new RandomDoubleSampler(
+                    parameterName, Math.log(parameterMin), Math.log(parameterMax), 1, 1);
+                logUniformSamplers.add(sampler);
+                parameterSamplers.add(sampler);
+            } else {
+                parameterSamplers.add(new RandomDoubleSampler(parameterName, parameterMin, parameterMax, 1, 1));
+            }
         }
 
         return parameterSamplers;
@@ -388,6 +483,9 @@ public class DataGenerator {
 
     private List<DataList<List<Double>>> initializeListsFromGenerators(List<DependantGenerator> generators) {
        List<DataList<List<Double>>> lists = new ArrayList<>();
+        if (generators == null) {   // experiments without dependants (getDependantGenerators returns null)
+            return lists;
+        }
         for (DependantGenerator generator : generators) {
             String name = generator.getName();
             lists.add(new DataList<List<Double>>(name));
@@ -444,6 +542,21 @@ public class DataGenerator {
         return maps;
     }
 
+    /** One value from a parameter sampler; log-uniform samplers draw ln(value), so exponentiate. */
+    private double sampleParameter(Sampler sampler) {
+        double v = sampler.sample().get(0);
+        return logUniformSamplers.contains(sampler) ? Math.exp(v) : v;
+    }
+
+    /** The fast/slow regime rejection loops never end if the threshold lies outside the sampling range. */
+    private void checkRejectionTries(int tries, Sampler sampler, double thold) {
+        if (tries > 1_000_000) {
+            throw new RuntimeException(String.format(
+                "[%s] could not sample %s on the required side of %.4g; check its range against kEx and B0",
+                currentEnumName, sampler.getName(), thold));
+        }
+    }
+
     private double[] makePar(List<Sampler> parameterSamplers, List<Double> variables) {
         double[] par = new double[parSize];
         int idx = 0;
@@ -452,7 +565,7 @@ public class DataGenerator {
         double thold = 0.0;
         double maxVariable = Collections.max(variables);
         for (Sampler parameterSampler : parameterSamplers) {
-            double parameter = parameterSampler.sample().get(0);
+            double parameter = sampleParameter(parameterSampler);
 
             // TODO: more elegant solution to this?
             if (idx == 0) {
@@ -469,8 +582,10 @@ public class DataGenerator {
                             // Only accept deltaXPPM when it is greater than:
                             // 5 kEx / 2 pi B0max
                             thold = (5.0 * kEx) / (2.0 * Math.PI * maxVariable);
+                            int tries = 0;
                             while (parameter < thold) {
-                                parameter = parameterSampler.sample().get(0);
+                                parameter = sampleParameter(parameterSampler);
+                                checkRejectionTries(++tries, parameterSampler, thold);
                             }
                         }
                         break;
@@ -482,8 +597,10 @@ public class DataGenerator {
                             // 5 kEx / 2 pi B0max
                             // N.B. Factor of 1/2 is for max(sqrt(pa pb))
                             thold = (5.0 * kEx) / (2.0 * Math.PI * maxVariable);
+                            int tries = 0;
                             while (parameter > thold) {
-                                parameter = parameterSampler.sample().get(0);
+                                parameter = sampleParameter(parameterSampler);
+                                checkRejectionTries(++tries, parameterSampler, thold);
                             }
                         }
                         break;
@@ -508,16 +625,19 @@ public class DataGenerator {
         return par;
     }
 
+    /** x[condition][point][...]; each condition can have its own x values (jagged array). */
     private double[][][] makeX(
-        List<Double> xValues,
+        List<List<Double>> xPerCondition,
         List<Double> variables,
         List<Double> constants,
         List<List<Double>> dependants
     ) {
-        int xValSize = xValues.size();
-        double[][][] x = new double[varSize][xValSize][xSize];
+        double[][][] x = new double[varSize][][];
 
         for (int varIdx = 0; varIdx < varSize; varIdx++) {
+            List<Double> xValues = xPerCondition.get(varIdx);
+            int xValSize = xValues.size();
+            x[varIdx] = new double[xValSize][xSize];
             double variable = variables.get(varIdx);
             for (int xValIdx = 0; xValIdx < xValSize; xValIdx++) {
                 int idx = 0;
@@ -554,7 +674,7 @@ public class DataGenerator {
         List<List<Double>> profiles = new ArrayList<>();
         for (int varIdx = 0; varIdx < varSize; varIdx++) {
             List<Double> profile = new ArrayList<>();
-            for (int xValueIdx = 0; xValueIdx < x[0].length; xValueIdx++) {
+            for (int xValueIdx = 0; xValueIdx < x[varIdx].length; xValueIdx++) {
                 profile.add(cls.calculate(par, map[varIdx], x[varIdx][xValueIdx], 0));
             }
             profiles.add(profile);
@@ -613,6 +733,19 @@ public class DataGenerator {
     }
 
 
+    /**
+     * JSON array -> ArrayList<Double>. objectMapper.convertValue(..., ArrayList.class) gives
+     * Integers for values written without a decimal point (e.g. 600), which then fail with a
+     * ClassCastException where the samplers read them as Double.
+     */
+    private static ArrayList<Double> doubleList(JsonNode node) {
+        ArrayList<Double> out = new ArrayList<>();
+        for (JsonNode n : node) {
+            out.add(n.asDouble());
+        }
+        return out;
+    }
+
     private Sampler fetchSampler(JsonNode info) {
         Sampler sampler = null;
 
@@ -633,7 +766,7 @@ public class DataGenerator {
             case "Choice":
                 sampler = new RandomChoiceSampler(
                     name,
-                    objectMapper.convertValue(samplerInfo.get("options"), ArrayList.class),
+                    doubleList(samplerInfo.get("options")),
                     samplerInfo.get("minSamples").asInt(),
                     samplerInfo.get("maxSamples").asInt()
                 );
@@ -666,10 +799,10 @@ public class DataGenerator {
             case "RandomSegmentedLinspace":
                 sampler = new RandomSegmentedLinspaceSampler(
                     name,
-                    objectMapper.convertValue(samplerInfo.get("minFirsts"), ArrayList.class),
-                    objectMapper.convertValue(samplerInfo.get("maxFirsts"), ArrayList.class),
-                    objectMapper.convertValue(samplerInfo.get("minLasts"), ArrayList.class),
-                    objectMapper.convertValue(samplerInfo.get("maxLasts"), ArrayList.class),
+                    doubleList(samplerInfo.get("minFirsts")),
+                    doubleList(samplerInfo.get("maxFirsts")),
+                    doubleList(samplerInfo.get("minLasts")),
+                    doubleList(samplerInfo.get("maxLasts")),
                     objectMapper.convertValue(samplerInfo.get("minSampless"), ArrayList.class),
                     objectMapper.convertValue(samplerInfo.get("maxSampless"), ArrayList.class)
                 );
@@ -678,7 +811,7 @@ public class DataGenerator {
             case "Explicit":
                 sampler = new ExplicitSampler(
                     name,
-                    objectMapper.convertValue(samplerInfo.get("value"), ArrayList.class)
+                    doubleList(samplerInfo.get("value"))
                 );
                 break;
 
@@ -714,16 +847,180 @@ public class DataGenerator {
         return cls;
     }
 
-    private List<List<Double>> makeNoise(JsonNode experimentInfo, List<List<Double>> profiles) {
+    /**
+     * Gaussian noise with a per-point standard deviation. For each profile a base
+     * variance is drawn from [variance_min, variance_max]; then for each point
+     *
+     *   sigma_i = ( sqrt(variance) * exp(N(0, noise_point_lognormal_sd))
+     *               + relative * |y_i| )  *  (outlier ? noise_outlier_factor : 1)
+     *
+     * with relative drawn per profile from [0, noise_relative_max] and outliers
+     * occurring with probability noise_outlier_prob. All options default to 0 / 1,
+     * which gives the original behaviour (one sigma per profile).
+     * The sigma used for each point is appended to sigmaOut (one list per profile).
+     */
+    private List<List<Double>> makeNoise(JsonNode experimentInfo, List<List<Double>> profiles,
+                                         List<List<Double>> sigmaOut) {
         double maxVariance = experimentInfo.get("variance_max").asDouble();
-        int nValues = profiles.get(0).size();
-        RandomDoubleSampler varianceSampler = new RandomDoubleSampler(0.0, maxVariance, 1, 1);
+        double minVariance = experimentInfo.path("variance_min").asDouble(0.0);
+        double pointLogSd = experimentInfo.path("noise_point_lognormal_sd").asDouble(0.0);
+        double relativeMax = experimentInfo.path("noise_relative_max").asDouble(0.0);
+        double outlierProb = experimentInfo.path("noise_outlier_prob").asDouble(0.0);
+        double outlierFactor = experimentInfo.path("noise_outlier_factor").asDouble(1.0);
+
         List<List<Double>> noises = new ArrayList<>();
         for (int i = 0; i < varSize; i++) {
-            noises.add(sampleAWGN(varianceSampler.sampleUnwrapped(), nValues));
+            List<Double> profile = profiles.get(i);
+            double base = Math.sqrt(minVariance + (maxVariance - minVariance) * random.nextDouble());
+            double relative = relativeMax * random.nextDouble();
+            List<Double> sigmas = new ArrayList<>();
+            List<Double> noise = new ArrayList<>();
+            for (double y : profile) {
+                double sigma = base * Math.exp(pointLogSd * standardNormal.sample())
+                             + relative * Math.abs(y);
+                if (random.nextDouble() < outlierProb) {
+                    sigma *= outlierFactor;
+                }
+                sigmas.add(sigma);
+                noise.add(sigma * standardNormal.sample());
+            }
+            sigmaOut.add(sigmas);
+            noises.add(noise);
         }
         return noises;
     }
+
+    // >>> NPZ SHARD OUTPUT >>>
+
+    private static List<String> jsonStringList(JsonNode node) {
+        List<String> out = new ArrayList<>();
+        if (node != null) {
+            for (JsonNode n : node) {
+                out.add(n.asText());
+            }
+        }
+        return out;
+    }
+
+    private NpzShardBuilder makeShardBuilder(List<Sampler> parameterSamplers, List<String> condFeatureNames,
+                                             String split) {
+        Map<String, String> sub = new HashMap<>();
+        sub.put("root_dir", config.get("root_dir").asText());
+        sub.put("experiment", currentExperimentName);
+        sub.put("enum", currentEnumName);
+        sub.put("split", split);
+        String outDir = StringSubstitutor.replace(npzConfig.get("out_dir").asText(), sub, "{", "}");
+
+        // name used for the target keys (<model>__shared ...); must match a model name in the network spec
+        String modelName = npzConfig.path("model_names").path(currentEnumName).asText(currentEnumName);
+        List<String> generatingModels = jsonStringList(npzConfig.get("generating_models"));
+        int genModelIndex = generatingModels.indexOf(currentEnumName);   // -1 if not listed
+
+        List<String> sharedNames = new ArrayList<>();
+        List<String> perCondNames = new ArrayList<>();
+        for (Sampler s : parameterSamplers) {
+            if (isRelaxationRateSampler(s) > 0) {
+                perCondNames.add(s.getName());
+            } else {
+                sharedNames.add(s.getName());
+            }
+        }
+
+        String prefix = currentEnumName;
+        if (npzConfig.has("file_tag")) {
+            prefix += "_" + npzConfig.get("file_tag").asText();
+        }
+
+        NpzShardBuilder builder = new NpzShardBuilder(
+            new File(outDir),
+            prefix,
+            npzConfig.path("samples_per_shard").asInt(20000),
+            npzConfig.get("max_conditions").asInt(),
+            npzConfig.get("max_points").asInt(),
+            condFeatureNames.size(),
+            modelName,
+            genModelIndex,
+            sharedNames.size(),
+            perCondNames.size());
+        builder.writeManifest(condFeatureNames, sharedNames, perCondNames, generatingModels);
+        return builder;
+    }
+
+    /**
+     * Value of one condition feature for condition c. A feature name can be:
+     *   - the variable's name (e.g. the B0 sampler)        -> value for this condition
+     *   - a dependant's name (e.g. the heteronucleus field) -> value for this condition
+     *   - a constant's name (e.g. tau / Trelax)             -> value for this dataset
+     *   - "exp_" + enum name                                -> 1 for that enum, else 0
+     *   - a key in npz.fixed_features.<enum>                -> that fixed value (nucleus one-hot, ...)
+     *   - anything else                                     -> 0
+     */
+    private double condFeatureValue(String name, int c, List<Double> variables, List<List<Double>> dependants,
+                                    List<Double> constants, Sampler variableSampler,
+                                    List<DependantGenerator> dependantGenerators, List<Sampler> constantSamplers) {
+        if (name.equals(variableSampler.getName())) {
+            return variables.get(c);
+        }
+        if (dependantGenerators != null) {
+            for (int k = 0; k < dependantGenerators.size(); k++) {
+                if (name.equals(dependantGenerators.get(k).getName())) {
+                    return dependants.get(k).get(c);
+                }
+            }
+        }
+        for (int k = 0; k < constantSamplers.size(); k++) {
+            if (name.equals(constantSamplers.get(k).getName())) {
+                return constants.get(k);
+            }
+        }
+        if (name.equals("exp_" + currentEnumName)) {
+            return 1.0;
+        }
+        JsonNode fixed = npzConfig.path("fixed_features").path(currentEnumName).get(name);
+        if (fixed != null) {
+            return fixed.asDouble();
+        }
+        return 0.0;
+    }
+
+    private void addToShard(List<List<Double>> xPerCondition, List<List<Double>> profilesNoisy,
+                            List<List<Double>> sigmas,
+                            List<Double> variables, List<List<Double>> dependants, List<Double> constants,
+                            Sampler variableSampler, List<DependantGenerator> dependantGenerators,
+                            List<Sampler> constantSamplers, List<Sampler> parameterSamplers,
+                            double[] par, List<String> condFeatureNames) {
+        int nc = profilesNoisy.size();
+        double[][] cf = new double[nc][condFeatureNames.size()];
+        for (int c = 0; c < nc; c++) {
+            for (int f = 0; f < condFeatureNames.size(); f++) {
+                cf[c][f] = condFeatureValue(condFeatureNames.get(f), c, variables, dependants, constants,
+                                            variableSampler, dependantGenerators, constantSamplers);
+            }
+        }
+
+        // split par (same layout as makePar): relaxation-rate samplers give one value per
+        // condition (per-condition params), all others one global value (shared params)
+        int nShared = 0, nPerCond = 0;
+        for (Sampler s : parameterSamplers) {
+            if (isRelaxationRateSampler(s) > 0) nPerCond++; else nShared++;
+        }
+        double[] shared = new double[nShared];
+        double[][] perCond = new double[nc][nPerCond];
+        int idx = 0, si = 0, qi = 0;
+        for (Sampler s : parameterSamplers) {
+            if (isRelaxationRateSampler(s) > 0) {
+                for (int c = 0; c < varSize; c++) {
+                    perCond[c][qi] = par[idx++];
+                }
+                qi++;
+            } else {
+                shared[si++] = par[idx++];
+            }
+        }
+
+        shardBuilder.add(xPerCondition, profilesNoisy, sigmas, cf, shared, perCond);
+    }
+    // <<<
 
     private List<Double> sampleAWGN(double variance, int nValues) {
         NormalDistribution sampler = new NormalDistribution(0.0, Math.sqrt(variance));
@@ -775,6 +1072,14 @@ class RelaxationRateGenerator {
         rates.add(baseRate);
         int i = 1;
         while (i < variable.size()) {
+            // Same field as the previous condition: same rate. Without this the loop never
+            // ends, because the candidate can't exceed currMax. (Variables are sorted ascending
+            // by the caller, so every other field is higher than the one before.)
+            if (variable.get(i).equals(variable.get(i - 1))) {
+                rates.add(rates.get(i - 1));
+                i++;
+                continue;
+            }
             double scale = (variable.get(i) - minVariable) / minVariable;
             double randomMultiplier = sampler.sampleUnwrapped();
 

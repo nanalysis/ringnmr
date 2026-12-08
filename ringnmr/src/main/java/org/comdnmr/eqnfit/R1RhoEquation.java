@@ -111,7 +111,7 @@ public enum R1RhoEquation implements R1RhoEquationType {
         }
 
         @Override
-        public double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+        public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
             int nPars = R1RhoFitFunction.getNPars(map);
             double[] guesses = new double[nPars];
             for (int id = 0; id < map.length; id++) {

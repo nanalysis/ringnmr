@@ -46,7 +46,7 @@ public interface R1RhoEquationType extends EquationType {
     }
 
     @Override
-    public default double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+    public default double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
         int nPars = R1RhoFitFunction.getNPars(map);
         Optional<double[]> simGuessesOpt = R1RhoFitter.getGuesses();
         double[] guesses = new double[nPars];
