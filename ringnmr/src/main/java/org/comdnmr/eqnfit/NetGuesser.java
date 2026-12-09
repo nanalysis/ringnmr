@@ -46,6 +46,12 @@ public class NetGuesser implements AutoCloseable {
         public Set<String> globalParams = new HashSet<>();
         /** Row of xValues used to order a residue's experiments and pick nearest ones (field, B1, ...). */
         public int conditionOrderRow = 0;
+        /**
+         * Parameters whose guess is replaced by another parameter's guess (target -> source, by name,
+         * case-insensitive), e.g. R1B -> R1A. Useful when the data carry little information about
+         * the target, so the network's own value is close to its training prior.
+         */
+        public Map<String, String> copyParams = new LinkedHashMap<>();
     }
 
     /** Runs the network: flat float inputs + shapes in, flat float outputs by name out. */
@@ -98,6 +104,16 @@ public class NetGuesser implements AutoCloseable {
             }
             models.put(mi.name.toLowerCase(), mi);
         }
+    }
+
+    /** Start parameter `target` from the guess for `source` (e.g. "R1B", "R1A"), in every candidate. */
+    public void copyParameter(String target, String source) {
+        settings.copyParams.put(target.toLowerCase(), source.toLowerCase());
+    }
+
+    /** Use the network's own guess for `target` again. */
+    public void clearCopy(String target) {
+        settings.copyParams.remove(target.toLowerCase());
     }
 
     @Override
@@ -348,6 +364,22 @@ public class NetGuesser implements AutoCloseable {
                     throw new IllegalStateException("no network estimate for parameter index " + p);
                 }
                 par[p] = tOf[p].inverse(sumWT[p] / sumW[p]);
+            }
+            // replace guesses as requested in settings.copyParams (e.g. R1B from R1A)
+            for (Map.Entry<String, String> cp : settings.copyParams.entrySet()) {
+                int jt = -1, js = -1;
+                for (int j = 0; j < nTypes; j++) {
+                    if (parNames[j].equalsIgnoreCase(cp.getKey())) jt = j;
+                    if (parNames[j].equalsIgnoreCase(cp.getValue())) js = j;
+                }
+                if (jt < 0 || js < 0) {
+                    continue;               // this model doesn't have both parameters
+                }
+                for (int e = 0; e < nID; e++) {
+                    if (!points.get(e).isEmpty()) {
+                        par[map[e][jt]] = par[map[e][js]];
+                    }
+                }
             }
             candidates.add(par);
         }

@@ -60,6 +60,8 @@ public class DataGenerator {
     private final NormalDistribution standardNormal = new NormalDistribution(0.0, 1.0);
     // parameter samplers that draw uniformly in ln(value) (4th element "log" in the enum entry)
     private final Set<Sampler> logUniformSamplers = Collections.newSetFromMap(new IdentityHashMap<>());
+    // parameter samplers whose value is a factor times another parameter ("relative_to:NAME")
+    private final Map<Sampler, String> relativeTo = new IdentityHashMap<>();
     private final Pattern R1Matcher = Pattern.compile("^R1.*");
     private final Pattern R2Matcher = Pattern.compile("^R2.*");
 
@@ -434,8 +436,22 @@ public class DataGenerator {
             String parameterName = parameterInfo.get(0).asText();
             double parameterMin = parameterInfo.get(1).asDouble();
             double parameterMax = parameterInfo.get(2).asDouble();
-            // Optional 4th element "log": sample uniformly in ln(value) instead of in value
-            boolean logUniform = parameterInfo.size() > 3 && parameterInfo.get(3).asText().equalsIgnoreCase("log");
+            // Optional extra elements after [name, min, max]:
+            //   "log"                 sample uniformly in ln(value) instead of in value
+            //   "relative_to:NAME"    the sampled value is a factor: parameter = factor * NAME, where NAME
+            //                         is an earlier parameter in the list (e.g. R1B relative to R1A)
+            boolean logUniform = false;
+            String relative = null;
+            for (int e = 3; e < parameterInfo.size(); e++) {
+                String opt = parameterInfo.get(e).asText();
+                if (opt.equalsIgnoreCase("log")) {
+                    logUniform = true;
+                } else if (opt.startsWith("relative_to:")) {
+                    relative = opt.substring("relative_to:".length()).trim();
+                } else {
+                    throw new RuntimeException("unknown option '" + opt + "' for parameter " + parameterName);
+                }
+            }
             if (logUniform) {
                 if (parameterMin <= 0.0) {
                     throw new RuntimeException("log-uniform parameter " + parameterName + " needs min > 0");
@@ -446,6 +462,9 @@ public class DataGenerator {
                 parameterSamplers.add(sampler);
             } else {
                 parameterSamplers.add(new RandomDoubleSampler(parameterName, parameterMin, parameterMax, 1, 1));
+            }
+            if (relative != null) {
+                relativeTo.put(parameterSamplers.get(parameterSamplers.size() - 1), relative);
             }
         }
 
@@ -602,8 +621,19 @@ public class DataGenerator {
         double pA = 0.0;
         double thold = 0.0;
         double maxVariable = Collections.max(variables);
+        Map<String, Double> sampled = new HashMap<>();   // base value of each parameter, by name
         for (Sampler parameterSampler : parameterSamplers) {
             double parameter = sampleParameter(parameterSampler);
+            String base = relativeTo.get(parameterSampler);
+            if (base != null) {
+                Double baseValue = sampled.get(base);
+                if (baseValue == null) {
+                    throw new RuntimeException(parameterSampler.getName() + " is relative_to " + base
+                        + ", which must be an earlier parameter in the list");
+                }
+                parameter *= baseValue;
+            }
+            sampled.put(parameterSampler.getName(), parameter);
 
             // TODO: more elegant solution to this?
             if (idx == 0) {
@@ -881,10 +911,29 @@ public class DataGenerator {
         }
 
         if (cls == null) {
-            throw new RuntimeException("Unrecognised model.");
+            // Any other experiment: look the enum up by name, e.g. "R1RhoEquation" / "R1RHOEXACT"
+            // -> org.comdnmr.eqnfit.R1RhoEquation.R1RHOEXACT
+            cls = lookupEquation(currentExperimentName, currentEnumName);
+        }
+
+        if (cls == null) {
+            throw new RuntimeException("Unrecognised model: " + currentExperimentName + " / " + currentEnumName);
         }
 
         return cls;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static EquationType lookupEquation(String className, String enumName) {
+        try {
+            Class<?> c = Class.forName("org.comdnmr.eqnfit." + className);
+            if (c.isEnum() && EquationType.class.isAssignableFrom(c)) {
+                return (EquationType) Enum.valueOf((Class<? extends Enum>) c, enumName);
+            }
+        } catch (ClassNotFoundException | IllegalArgumentException e) {
+            // fall through: caller reports the unrecognised model
+        }
+        return null;
     }
 
     /**

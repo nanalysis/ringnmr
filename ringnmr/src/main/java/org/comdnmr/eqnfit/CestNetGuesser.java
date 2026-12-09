@@ -7,9 +7,8 @@ import java.util.*;
 /**
  * NetGuesser set up for CEST (and R1rho with its own network).
  * Parameter order: Kex, Pb, deltaA0, deltaB0, R1A, R1B, R2A, R2B (matched by name).
- * Assumed xValues rows: 0 offset (Hz), 1 B1 (Hz), 2 Tex (s), 3 fieldX (MHz).
- * CHECK these against your CEST fitter and change the X_* constants if they differ;
- * the units must match the training data (the network converts offsets to ppm with fieldX).
+ * xValues rows, as in RING's CEST equations (exact0): 0 offset (ppm), 1 B1 (Hz), 2 Tex (s),
+ * 3 field = nucleus frequency (MHz). Offsets are used in ppm directly, the units of deltaA0/deltaB0.
  */
 public class CestNetGuesser extends NetGuesser {
 
@@ -32,6 +31,10 @@ public class CestNetGuesser extends NetGuesser {
 
     public CestNetGuesser(File sidecarJson, Inference inference) throws IOException {
         super(sidecarJson, inference, cestSettings());
+        // R1B is barely determined by these profiles: by default start it from the R1A guess.
+        // Call clearCopy("R1B") to use the network's own value (sensible for a network trained with
+        // R1B sampled relative to R1A). copyParameter("R2B", "R2A") does the same for R2B.
+        copyParameter("R1B", "R1A");
         // intensities are ~0-1, so the CPMG default error (0.1 s^-1) is far too large
         defaultSigmaAbs = 0.01;
         defaultSigmaRel = 0.0;
