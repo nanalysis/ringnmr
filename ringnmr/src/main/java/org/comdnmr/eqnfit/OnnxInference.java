@@ -9,8 +9,8 @@ import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
-/** CpmgNetGuesser.Inference backed by ONNX Runtime (com.microsoft.onnxruntime:onnxruntime). */
-public class OnnxInference implements CpmgNetGuesser.Inference {
+/** NetGuesser.Inference backed by ONNX Runtime (com.microsoft.onnxruntime:onnxruntime). */
+public class OnnxInference implements NetGuesser.Inference {
 
     private final OrtEnvironment env;
     private final OrtSession session;

@@ -14,7 +14,7 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
+ */
 
 package org.comdnmr.eqnfit;
 
@@ -146,26 +146,7 @@ public enum CPMGEquation implements EquationType {
             if (guesses[0] > CoMDPreferences.getCPMGMaxFreq()) {
                 guesses[0] = CoMDPreferences.getCPMGMaxFreq() * 0.9;
             }
-        return guesses;
-        }
-
-        @Override
-        public double[] updateGuess(int i, double[] current, double[] addition, int[] map) {
-            // kex is always at index 0
-            double kexCurrent = current[0];
-            double kexResidue = addition[0];
-            double kex = i * kexCurrent / (i + 1) + kexResidue / (i + 1);
-            current[0] = kex;
-
-            // R2s
-            for (int idx = 1; idx < map.length - 1; idx++) {
-                current[map[idx]] = addition[idx];
-            }
-
-            // deltaPPMmin
-            current[map[map.length - 1]] = addition[map.length - 1];
-
-            return current;
+            return guesses;
         }
 
         @Override
@@ -244,7 +225,7 @@ public enum CPMGEquation implements EquationType {
             double tau = x[3];
 
             double deltaC = 2.0 * Math.PI * deltaCPPM * fieldX;
-            double deltaH = fieldH > 1.0e-6 ?  2.0 * Math.PI * deltaHPPM * fieldH : 0.0;
+            double deltaH = fieldH > 1.0e-6 ? 2.0 * Math.PI * deltaHPPM * fieldH : 0.0;
 
             // TODO: Need to get number of CPMG cycles (n)
             // TODO: or the total time of the CPMG elemnt (T) => n = T / (4 * delta)
@@ -261,63 +242,63 @@ public enum CPMGEquation implements EquationType {
 
             // 3.5
             Complex Psi = num1
-                .pow(2.0)
-                .subtract(Math.pow(deltaC, 2.0))
-                .add(4.0 * pA * pB * Math.pow(kEx, 2.0));
+                    .pow(2.0)
+                    .subtract(Math.pow(deltaC, 2.0))
+                    .add(4.0 * pA * pB * Math.pow(kEx, 2.0));
 
             // num2: \sqrt{\Psi^2 + \zeta^2}
             Complex num2 = Psi
-                .pow(2.0)
-                .add(zeta.pow(2.0))
-                .sqrt();
+                    .pow(2.0)
+                    .add(zeta.pow(2.0))
+                    .sqrt();
 
             // 3.4
             Complex etaPlus = num2
-                .add(Psi)
-                .sqrt()
-                .multiply(Math.sqrt(2.0) * delta);
+                    .add(Psi)
+                    .sqrt()
+                    .multiply(Math.sqrt(2.0) * delta);
             Complex etaMinus = num2
-                .subtract(Psi)
-                .sqrt()
-                .multiply(Math.sqrt(2.0) * delta);
+                    .subtract(Psi)
+                    .sqrt()
+                    .multiply(Math.sqrt(2.0) * delta);
 
             // 3.3
             Complex DPlus = Psi
-                .add(2.0 * Math.pow(deltaC, 2.0))
-                .divide(num2)
-                .add(1.0)
-                .multiply(0.5);
+                    .add(2.0 * Math.pow(deltaC, 2.0))
+                    .divide(num2)
+                    .add(1.0)
+                    .multiply(0.5);
             Complex DMinus = Psi
-                .add(2.0 * Math.pow(deltaC, 2.0))
-                .divide(num2)
-                .subtract(1.0)
-                .multiply(0.5);
+                    .add(2.0 * Math.pow(deltaC, 2.0))
+                    .divide(num2)
+                    .subtract(1.0)
+                    .multiply(0.5);
 
             // num3: D_{+} \cosh \eta_{+} - D_{-} \cos \eta_{-}
             Complex num3 = etaPlus
-                .cosh()
-                .multiply(DPlus)
-                .subtract(etaMinus
-                    .cos()
-                    .multiply(DMinus)
-                );
+                    .cosh()
+                    .multiply(DPlus)
+                    .subtract(etaMinus
+                            .cos()
+                            .multiply(DMinus)
+                    );
 
             // 3.2
             // Using \cosh^{-1}(z) = \ln (z + \sqrt{z + 1}\sqrt{z - 1})
             Complex lambda1 = num3
-                .add(num3
-                    .add(1.0)
-                    .sqrt()
-                    .multiply(num3
-                        .subtract(1.0)
-                        .sqrt()
+                    .add(num3
+                            .add(1.0)
+                            .sqrt()
+                            .multiply(num3
+                                    .subtract(1.0)
+                                    .sqrt()
+                            )
                     )
-                )
-                .log()
-                .divide(-2 * delta)
-                .add(kEx)
-                .multiply(0.5)
-                .add(R2);
+                    .log()
+                    .divide(-2 * delta)
+                    .add(kEx)
+                    .multiply(0.5)
+                    .add(R2);
 
             // <<< Building lambda1 (3.2 - 3.6) <<<
 
@@ -334,53 +315,53 @@ public enum CPMGEquation implements EquationType {
 
             // 3.9
             Complex mZ = dMinus
-                .subtract(dMinus
-                    .multiply(delta)
-                    .sin()
-                    .divide(dMinus
-                        .add(zMinus)
-                        .multiply(delta)
-                        .sin()
+                    .subtract(dMinus
+                            .multiply(delta)
+                            .sin()
+                            .divide(dMinus
+                                    .add(zMinus)
+                                    .multiply(delta)
+                                    .sin()
+                            )
+                            .multiply(2.0 * deltaC)
                     )
-                    .multiply(2.0 * deltaC)
-                )
-                .multiply(num4
-                    .divide(dMinus
-                        .multiply(zMinus)
+                    .multiply(num4
+                            .divide(dMinus
+                                    .multiply(zMinus)
+                            )
                     )
-                )
-                .multiply(-1.0);
+                    .multiply(-1.0);
 
             // 3.8
             Complex mD = zPlus
-                .add(zPlus
-                    .multiply(delta)
-                    .sin()
-                    .divide(dPlus
-                        .add(zPlus)
-                        .multiply(delta)
-                        .sin()
+                    .add(zPlus
+                            .multiply(delta)
+                            .sin()
+                            .divide(dPlus
+                                    .add(zPlus)
+                                    .multiply(delta)
+                                    .sin()
+                            )
+                            .multiply(2.0 * deltaC)
                     )
-                    .multiply(2.0 * deltaC)
-                )
-                .multiply(num4
-                    .divide(dPlus
-                        .multiply(zPlus)
-                    )
-                );
+                    .multiply(num4
+                            .divide(dPlus
+                                    .multiply(zPlus)
+                            )
+                    );
 
             // 3.7
             double Q = mD
-                .pow(2.0)
-                .multiply(-1.0)
-                .add(1.0)
-                .add(mD.multiply(mZ))
-                .subtract(mZ.pow(2.0))
-                .add(mD
-                    .add(mZ)
-                    .multiply(0.5 * Math.sqrt(pB / pA))
-                )
-                .getReal();
+                    .pow(2.0)
+                    .multiply(-1.0)
+                    .add(1.0)
+                    .add(mD.multiply(mZ))
+                    .subtract(mZ.pow(2.0))
+                    .add(mD
+                            .add(mZ)
+                            .multiply(0.5 * Math.sqrt(pB / pA))
+                    )
+                    .getReal();
 
             // <<< Building Q (3.7 - 3.10) <<<
 
@@ -422,35 +403,9 @@ public enum CPMGEquation implements EquationType {
             guesses[1] = pa;
             return guesses;
         }
+
         int idxInterp = 0;
 
-        @Override
-        public double[] updateGuess(int i, double[] current, double[] addition, int[] map) {
-            // kex is always at index 0
-            double kexCurrent = current[0];
-            double kexResidue = addition[0];
-            double kex = i * kexCurrent / (i + 1) + kexResidue / (i + 1);
-            current[0] = kex;
-
-            // pa is always at index 1
-            double paCurrent = current[1];
-            double paResidue = addition[1];
-            double pa = i * paCurrent / (i + 1) + paResidue / (i + 1);
-            current[1] = pa;
-
-            // R2s
-            for (int idx = 2; idx < map.length - 2; idx++) {
-                current[map[idx]] = addition[idx];
-            }
-
-            // deltaX
-            current[map[map.length - 2]] = addition[map.length - 2];
-
-            // deltaH
-            current[map[map.length - 1]] = addition[map.length - 1];
-
-            return current;
-        }
 
         // TODO
         @Override
@@ -530,7 +485,6 @@ public enum CPMGEquation implements EquationType {
     },
 
     CPMGSLOW("CPMGSLOW", 2, "Kex", "pA", "R2", "dPPM") {
-
         @Override
         public double calculate(double[] par, int[] map, double[] x, int idNum) {
             double nu = x[0];
@@ -582,31 +536,6 @@ public enum CPMGEquation implements EquationType {
             guesses[0] = kExSum / map.length;
             guesses[1] = pa;
             return guesses;
-        }
-
-        @Override
-        public double[] updateGuess(int i, double[] current, double[] addition, int[] map) {
-            // kex is always at index 0
-            double kexCurrent = current[0];
-            double kexResidue = addition[0];
-            double kex = i * kexCurrent / (i + 1) + kexResidue / (i + 1);
-            current[0] = kex;
-
-            // pa is always at index 1
-            double paCurrent = current[1];
-            double paResidue = addition[1];
-            double pa = i * paCurrent / (i + 1) + paResidue / (i + 1);
-            current[1] = pa;
-
-            // R2s
-            for (int idx = 2; idx < map.length - 1; idx++) {
-                current[map[idx]] = addition[idx];
-            }
-
-            // deltaX
-            current[map[map.length - 1]] = addition[map.length - 1];
-
-            return current;
         }
 
         @Override
@@ -693,8 +622,8 @@ public enum CPMGEquation implements EquationType {
     // nuCPMG values to interpolate of using neural networks which rely on
     // interpolation
     final List<Double> networkInterpolationXs = Arrays.asList(
-        8.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 60.0, 80.0,
-        100.0, 150.0, 200.0, 250.0, 300.0, 350.0, 400.0, 450.0);
+            8.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 60.0, 80.0,
+            100.0, 150.0, 200.0, 250.0, 300.0, 350.0, 400.0, 450.0);
 
     // <<< Neural Network stuff <<<
 
@@ -778,33 +707,34 @@ public enum CPMGEquation implements EquationType {
     }
 
     @Override
-    public double[] guess(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
+    public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
         double[] guess;
         if (
-            Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
-            && (getName() != "NOEX")
+                Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
+                        && (getName() != "NOEX")
         ) {
             try {
                 CpmgNetGuesser guesser = CpmgNetGuesser.getGuesser();
                 String[] fixNames = new String[parNames.length];
                 int k = 0;
                 for (String par : parNames) {
-                   fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
-                   k++;
+                    fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
+                    k++;
                 }
                 guess = guesser.guess(getName(), fixNames, xValues, yValues, errValues, map, idNums, nID);
-              //  guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
+                //  guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
             } catch (Exception exe) {
                 // Fallback to guessing uing rubric
                 guess = guessRubric(xValues, yValues, map, idNums, nID);
-            };
+            }
+            ;
         } else {
             guess = guessRubric(xValues, yValues, map, idNums, nID);
         }
         return guess;
     }
 
-    public List<double[]> guesses(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
+    public List<double[]> guesses(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
         double[] guess;
         if (
                 Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
@@ -823,7 +753,8 @@ public enum CPMGEquation implements EquationType {
             } catch (Exception exe) {
                 // Fallback to guessing uing rubric
                 guess = guessRubric(xValues, yValues, map, idNums, nID);
-            };
+            }
+            ;
         } else {
             guess = guessRubric(xValues, yValues, map, idNums, nID);
         }
@@ -832,161 +763,12 @@ public enum CPMGEquation implements EquationType {
     }
 
 
-        // Will not be called: Is overridden by all enums (see above)
+    // Will not be called: Is overridden by all enums (see above)
     public double[] guessRubric(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
         return new double[0];
     }
 
-    // Will never be called: Is overridden by all enums (see above)
-    public double[] updateGuess(int i, double[] current, double[] addition, int[] map) {
-        return current;
-    }
-
-    public double[] guessNeuralNetwork(
-        double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID
-    ) throws IOException {
-        for (int i = 0;i<yValues.length;i++) {
-            System.out.printf("%d %.2f %.2f %.2f %.2f %.2f %d\n",i, xValues[0][i], xValues[1][i], xValues[2][i], xValues[3][i], yValues[i],idNums[i]);
-        }
-        for (int i=0;i<map.length;i++) {
-            for (int j=0;j<map[i].length;j++) {
-                System.out.print(map[i][j] + " ");
-            }
-            System.out.println();
-        }
-        NNDataCPMG data = new NNDataCPMG(xValues, yValues, map, idNums, maxProfileSize);
-        NetworkLoader networkLoader = NetworkLoader.getNetworkLoader();
-        double[] guess = new double[getNPars(map)];
-
-        for (int residue = 0; residue < data.getNResidues(); residue++) {
-            TFloat32 input = data.getInput(residue);
-            int nProfiles = data.getNProfiles(residue);
-            String networkPath = getNetworkPath(nProfiles);
-            SavedModelBundle network = networkLoader.fetchNetwork(networkPath);
-            TFloat32 residueGuessTF32 = (TFloat32) network.function("serving_default").call(input);
-
-            // TFloat32 -> double[]
-            int size = (int) residueGuessTF32.size();
-            double[] residueGuess = new double[size];
-            for (int i = 0; i < residueGuessTF32.size(); i++) {
-                residueGuess[i] = residueGuessTF32.getFloat(0, i);
-            }
-
-            int[] residueMap = data.getResidueMap(residue);
-            guess = updateGuess(residue, guess, residueGuess, residueMap);
-        }
-        for (var v : guess) {
-            System.out.println(v);
-        }
-
-        return guess;
-    }
-
-    // TODO: update
-    //
-    // TFloat32 constructNeuralNetworkInputInterpolate(double[][] xValues, double[] yValues) {
-    //     Map<Double, Map<String, List<Double>>> datasets = separateDatasets(xValues, yValues);
-    //     Map<Double, List<Double>> interpolatedDatasets = interpolateDatasets(datasets);
-
-    //     // Assuming tau is identical across samples
-    //     double tau = xValues[3][0];
-
-    //     int nProfiles = interpolatedDatasets.size();
-    //     int nValuesPerProfile = networkInterpolationXs.size();
-    //     int inputSize = nProfiles * (nValuesPerProfile + 1) + 1;
-
-    //         field = pInfo.getKey();
-    //         profile = dataset.getValue();
-    //     float[] inputArray = new float[inputSize];
-    //     int idx = 0;
-
-    //     double field;
-    //     double value;
-    //     List<Double> profile;
-    //     for (Map.Entry<Double, List<Double>> dataset : interpolatedDatasets.entrySet()) {
-    //         // The Map used is a TreeMap, so the iteration will run with the fields in
-    //         // order, as desired
-    //         field = dataset.getKey();
-    //         profile = dataset.getValue();
-    //         for (int i = 0; i < nValuesPerProfile; i++) {
-    //             value = profile.get(i);
-    //             inputArray[idx++] = (float) value;
-    //         }
-    //         inputArray[idx++] = (float) field;
-    //     }
-    //     inputArray[idx] = (float) tau;
-
-    //     FloatNdArray inputNdArray = NdArrays.ofFloats(Shape.of(1, inputSize));
-    //     inputNdArray.set(TFloat32.vectorOf(inputArray), 0);
-    //     return TFloat32.tensorOf(inputNdArray);
-    // }
-
-    // TODO: This should be generic across CPMG/CEST/R1rho
-    // TODO: Update
-    Map<Double, List<Double>> interpolateDatasets(Map<Double, Map<String, List<Double>>> datasets) {
-        Map<Double, List<Double>> result = new TreeMap<>();
-
-        double variable;
-        Map<String, List<Double>> xyMap;
-        List<Double> xs;
-        List<Double> ys;
-        List<Double> ysInterpolated;
-
-        for (Map.Entry<Double, Map<String, List<Double>>> dataset : datasets.entrySet()) {
-            variable = dataset.getKey();
-            xyMap = dataset.getValue();
-            xs = xyMap.get("x");
-            ys = xyMap.get("y");
-
-            // >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-            // TODO: Hack to get this to work for datasets with nuCPMGs that do
-            // not extend out to spline interpolation limits
-            int xIdx = xs.size() - 1;
-            int xInterpIdx = networkInterpolationXs.size() - 1;
-            if (xs.get(xIdx) < networkInterpolationXs.get(xInterpIdx)) {
-                xs.add(networkInterpolationXs.get(xInterpIdx));
-                ys.add(ys.get(xIdx));
-            }
-            // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-
-            ysInterpolated = getInterpolatedProfile(ys, xs, networkInterpolationXs);
-            result.put(variable, ysInterpolated);
-        }
-
-        return result;
-    }
-
-
-    // TODO: might as well remove this method?
-    // I wrote this when each NN was for a specific nucleus.
-    // Now individual NNs can cope with both 13C and 15N, so this is not
-    // actually used anywhere in RING
-    private String determineNucleus(double fieldH, double fieldX, double epsilon) {
-        double targetGyroRatio = fieldX / fieldH;
-        double gyroH = GAMMA_MAP.get("H");
-
-        String element;
-        double gyroX;
-        double gyroRatio;
-        for (Map.Entry<String, Double> info : GAMMA_MAP.entrySet()) {
-            element = info.getKey();
-            gyroX = info.getValue();
-            gyroRatio = abs(gyroX / gyroH);
-            if (abs(gyroRatio - targetGyroRatio) < epsilon) {
-                if (element == "C") {
-                    return "13C";
-                }
-                else if (element == "N") {
-                    return "15N";
-                }
-            }
-        }
-
-        throw new IllegalArgumentException(
-            "Could not determine heteronucleus for neural network guesser.");
-    }
 }
-
 
 class ProfileInfo implements Comparable<ProfileInfo> {
     double fieldH;
@@ -1048,8 +830,8 @@ class ProfileInfo implements Comparable<ProfileInfo> {
     @Override
     public String toString() {
         return String.format(
-            "ProfileInfo:\n\tfieldH: %s\n\tfieldX: %s\n\tnuCPMGS: %s\n\tprofile: %s\n",
-            getFieldH(), getFieldX(), nuCPMGs, profile);
+                "ProfileInfo:\n\tfieldH: %s\n\tfieldX: %s\n\tnuCPMGS: %s\n\tprofile: %s\n",
+                getFieldH(), getFieldX(), nuCPMGs, profile);
     }
 }
 
@@ -1119,8 +901,7 @@ class NNDataCPMG {
 
             if (!profileTracker.containsKey(id)) {
                 profileTracker.put(id, 0);
-            }
-            else {
+            } else {
                 profileTracker.put(id, profileTracker.get(id) + 1);
             }
             idx2 = profileTracker.get(id);
@@ -1168,8 +949,7 @@ class NNDataCPMG {
         return residues;
     }
 
-    private List<List<ProfileInfo>> initProfiles()
-    {
+    private List<List<ProfileInfo>> initProfiles() {
         int nResidues = 0;
         int nProfiles = 0;
         int residueIdx = 0;
@@ -1230,8 +1010,7 @@ class NNDataCPMG {
         return dataset;
     }
 
-    private List<TFloat32> constructInputs()
-    {
+    private List<TFloat32> constructInputs() {
         // Assuming tau is identical across samples
 
         float[] inputArray;
@@ -1285,8 +1064,7 @@ class NNDataCPMG {
 
             if (lookup.containsKey(residueId)) {
                 residueMapSet = lookup.get(residueId);
-            }
-            else {
+            } else {
                 // Use of linked hash set to ensure correct iteration ordering
                 // First into set = first in iteration
                 residueMapSet = new TreeSet<>();
@@ -1310,21 +1088,3 @@ class NNDataCPMG {
         return residueMap;
     }
 }
-
-// TODO ???: Implement additional enum: Ishima-Torchia approximation
-//
-//        ISHIMA("isima", "R2", "Rex", "PaDw", "Tau") {
-//            double calculate(double[] par, double tcp, double field) {
-//                /*
-//                Ishima and Torchia approximation for skewed populations and all time scales
-//                R2(1/tcp)=R2+Rex/(1+Tau*sqrt(144/tcp**4+PaDw**4))
-//                 */
-//                double R2 = par[0];
-//                double Rex = par[1];
-//                double PaDw = par[2];
-//                double Tau = par[3];
-//                double value = R2 + Rex / (1 + Tau * FastMath.sqrt(144.0 / FastMath.pow(tcp, 4) + FastMath.pow(PaDw, 4)));
-//                return value;
-//            }
-//            ...
-//        },

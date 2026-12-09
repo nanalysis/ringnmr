@@ -54,6 +54,9 @@ public class DataGenerator {
     // <<<
 
     private final Random random = new Random();
+    // false for experiments whose variable is not B0 (e.g. CEST/R1rho, where it is the B1 field):
+    // relaxation rates are then the same for every condition instead of increasing with the variable
+    private boolean ratesVaryWithVariable = true;
     private final NormalDistribution standardNormal = new NormalDistribution(0.0, 1.0);
     // parameter samplers that draw uniformly in ln(value) (4th element "log" in the enum entry)
     private final Set<Sampler> logUniformSamplers = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -226,6 +229,14 @@ public class DataGenerator {
         EquationType cls = fetchEquationClass();
 
         int[][] map = makeMaps(parameterSamplers);
+        ratesVaryWithVariable = experimentInfo.path("rates_vary_with_variable").asBoolean(true);
+        // Probability that a condition keeps only a contiguous part of its x range, and the
+        // smallest fraction of points it keeps (teaches the network about partial coverage)
+        double xTruncateProb = experimentInfo.path("x_values_truncate_prob").asDouble(0.0);
+        double xTruncateMinFraction = experimentInfo.path("x_values_truncate_min_fraction").asDouble(0.5);
+        if (xTruncateProb > 0.0 && !npzOnly) {
+            throw new RuntimeException("x_values_truncate_prob > 0 requires npz.npz_only = true");
+        }
 
         // Fraction of datasets in which every condition gets its own, independently
         // sampled x values (default 0: all conditions share one set, as before).
@@ -241,11 +252,27 @@ public class DataGenerator {
             List<Double> variables = new ArrayList<>(variableSampler.sample());
             Collections.sort(variables);
 
+            // The number of conditions may change between datasets (e.g. 1-4 B1 fields from a
+            // Choice sampler with minSamples < maxSamples): resize the parameter layout to match.
+            if (variables.size() != varSize) {
+                if (!npzOnly) {
+                    throw new RuntimeException("a variable sampler with a varying number of values "
+                        + "requires npz.npz_only = true (the original output assumes a fixed number)");
+                }
+                varSize = variables.size();
+                setParSize(parameterSamplers);
+                map = makeMaps(parameterSamplers);
+            }
+
             List<Double> xValues = xValuesSampler.sample();
             boolean independentX = random.nextDouble() < xIndependentProb;
             List<List<Double>> xPerCondition = new ArrayList<>();
             for (int c = 0; c < varSize; c++) {
-                xPerCondition.add((c == 0 || !independentX) ? xValues : xValuesSampler.sample());
+                List<Double> xc = (c == 0 || !independentX) ? xValues : xValuesSampler.sample();
+                if (random.nextDouble() < xTruncateProb) {
+                    xc = truncateRange(xc, xTruncateMinFraction);
+                }
+                xPerCondition.add(xc);
             }
 
             List<Double> constants = sampleConstants(constantSamplers);
@@ -542,6 +569,17 @@ public class DataGenerator {
         return maps;
     }
 
+    /** A random contiguous run (in x order) holding at least minFraction of the points (min 4). */
+    private List<Double> truncateRange(List<Double> xs, double minFraction) {
+        List<Double> sorted = new ArrayList<>(xs);
+        Collections.sort(sorted);
+        int n = sorted.size();
+        int minKeep = Math.min(n, Math.max(4, (int) Math.ceil(minFraction * n)));
+        int keep = minKeep + random.nextInt(n - minKeep + 1);
+        int start = random.nextInt(n - keep + 1);
+        return new ArrayList<>(sorted.subList(start, start + keep));
+    }
+
     /** One value from a parameter sampler; log-uniform samplers draw ln(value), so exponentiate. */
     private double sampleParameter(Sampler sampler) {
         double v = sampler.sample().get(0);
@@ -615,7 +653,9 @@ public class DataGenerator {
                 double rateScale = (parameterSamplerType == 1)
                                  ? (config.get("R1_scale_factor").asDouble())
                                  : (config.get("R2_scale_factor").asDouble());
-                List<Double> rates = RelaxationRateGenerator.generate(parameter, variables, rateScale);
+                List<Double> rates = ratesVaryWithVariable
+                    ? RelaxationRateGenerator.generate(parameter, variables, rateScale)
+                    : Collections.nCopies(variables.size(), parameter);
                 for (double rate : rates) {
                     par[idx++] = rate;
                 }

@@ -110,8 +110,8 @@ public class CESTEquations {
         //
         // pb: population of minor state
         // kex: k12+k21 (1/s)
-        // deltaA: offset of A state (angular units, 1/s)
-        // deltaB: offset of B state (angular units, 1/s)
+        // deltaA: offset of A state
+        // deltaB: offset of B state
         // R1A, R1B: R10 relaxation rate constants of A and B states
         // R2A, R2B: R20 relaxation rate constants of A and B states
 
