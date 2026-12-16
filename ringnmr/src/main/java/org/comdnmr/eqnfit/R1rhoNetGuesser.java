@@ -7,18 +7,19 @@ import java.util.*;
 /**
  * NetGuesser set up for two-state off-resonance R1rho (R1rho in 1/s vs offset).
  * Parameter order: Kex, Pb, deltaA0, deltaB0, R1A, R1B, R2A, R2B (matched by name).
- * Assumed xValues rows: 0 offset (Hz), 1 B1 spin-lock field (Hz), 2 fieldX (MHz).
- * CHECK these against your R1rho fitter and change the X_* constants if they differ;
- * the units must match the training data (the network converts offsets to ppm with fieldX).
+ * xValues rows, as in RING's R1rho equations (EXACT0): 0 offset (ppm), 1 B1 spin-lock field (Hz),
+ * 2 delay (s), 3 field = nucleus frequency (MHz). Offsets are used in ppm directly.
  */
 public class R1rhoNetGuesser extends NetGuesser {
 
-    public static final int X_OFFSET = 0, X_B1 = 1, X_FIELD_X = 2;
+    public static final int X_OFFSET = 0, X_B1 = 1, X_DELAY = 2, X_FIELD_X = 3;
+    private static R1rhoNetGuesser guesser = null;
 
     public static Settings r1rhoSettings() {
         Settings s = new Settings();
         s.xRow = X_OFFSET;
         s.featureRows.put("B1", X_B1);
+        s.featureRows.put("delay", X_DELAY);
         s.featureRows.put("fieldX", X_FIELD_X);
         s.globalParams.addAll(List.of("kex", "pb"));
         s.conditionOrderRow = X_B1;
@@ -27,6 +28,13 @@ public class R1rhoNetGuesser extends NetGuesser {
 
     public static R1rhoNetGuesser fromOnnx(String onnxPath) throws Exception {
         return new R1rhoNetGuesser(sidecarFor(onnxPath), new OnnxInference(onnxPath));
+    }
+
+    public static R1rhoNetGuesser getGuesser() throws Exception {
+        if (guesser == null) {
+            guesser = fromOnnx("/Users/brucejohnson/nmrfx_models/r1rhonet.onnx");
+        }
+        return guesser;
     }
 
     public R1rhoNetGuesser(File sidecarJson, Inference inference) throws IOException {

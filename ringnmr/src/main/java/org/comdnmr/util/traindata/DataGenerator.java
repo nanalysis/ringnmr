@@ -10,6 +10,7 @@
 
 package org.comdnmr.util.traindata;
 
+import org.comdnmr.eqnfit.R1RhoEquation;
 import org.comdnmr.util.DataUtil;
 import org.comdnmr.util.traindata.samplers.*;
 import org.comdnmr.util.traindata.dependants.*;
@@ -249,6 +250,7 @@ public class DataGenerator {
                 + "the original output format stores a single x array per dataset");
         }
 
+        long nonFiniteSkipped = 0;
         for (int n = 0; n < this.nDatasets; n++) {
             // Sorted ascending: RelaxationRateGenerator assumes variables.get(0) is the lowest field
             List<Double> variables = new ArrayList<>(variableSampler.sample());
@@ -296,6 +298,18 @@ public class DataGenerator {
             double[][][] x = makeX(xPerCondition, variables, constants, dependants);
             List<List<Double>> profiles = makeProfiles(cls, par, map, x);
 
+            // Some parameter sets give non-finite values (e.g. R1rho = -ln(projection)/delay when the
+            // projection is <= 0). Skip them and draw a new parameter set, so no NaN reaches the data.
+            if (!allFinite(profiles)) {
+                nonFiniteSkipped++;
+                if (nonFiniteSkipped > 10L * Math.max(1, nDatasets)) {
+                    throw new RuntimeException("more than 10x n_datasets parameter sets gave non-finite profiles; "
+                        + "check the parameter ranges and the equation");
+                }
+                n--;
+                continue;
+            }
+
             for (int p = 0; p < nNoiseDuplicates; p++) {
                 List<List<Double>> sigmas = new ArrayList<>();   // noise sd per point, per profile
                 List<List<Double>> noise = makeNoise(experimentInfo, profiles, sigmas);
@@ -331,6 +345,10 @@ public class DataGenerator {
 
         for (NpzShardBuilder builder : shardBuilders.values()) {
             builder.flush();
+        }
+        if (nonFiniteSkipped > 0) {
+            System.out.println(String.format("[%s - %s]: skipped %d parameter sets with non-finite profiles",
+                currentExperimentName, currentEnumName, nonFiniteSkipped));
         }
 
         printCompleteMessage();
@@ -586,6 +604,17 @@ public class DataGenerator {
         }
 
         return maps;
+    }
+
+    private static boolean allFinite(List<List<Double>> profiles) {
+        for (List<Double> profile : profiles) {
+            for (double v : profile) {
+                if (!Double.isFinite(v)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** A random contiguous run (in x order) holding at least minFraction of the points (min 4). */
@@ -906,6 +935,11 @@ public class DataGenerator {
             case "CESTEquation":
                 switch (currentEnumName) {
                     case "EXACT0": cls = CESTEquation.EXACT0; break;
+                }
+                break;
+            case "R1rhoEquation":
+                switch (currentEnumName) {
+                    case "EXACT0": cls = R1RhoEquation.EXACT0; break;
                 }
                 break;
         }

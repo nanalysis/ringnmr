@@ -25,6 +25,7 @@ package org.comdnmr.eqnfit;
 import org.comdnmr.util.CoMDPreferences;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -45,17 +46,38 @@ public interface CESTEquationType extends EquationType {
         return y[0];
     }
 
+
+
     @Override
-    default double[] guess(double[][] xValues, double[] yValues, double[] errValues,  int[][] map, int[] idNums, int nID) {
-        double[] guesses;
-        if (Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())) {
-            guesses = ANNguess(xValues, yValues, map, idNums, nID);
+    default public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
+        double[] guess;
+        if (
+                Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
+                        && (!Objects.equals(getName(), "NOEX"))
+        ) {
+            try {
+                String[] parNames = getParNames();
+                CestNetGuesser guesser = CestNetGuesser.getGuesser();
+                String[] fixNames = new String[parNames.length];
+                int k = 0;
+                for (String par : parNames) {
+                    fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
+                    k++;
+                }
+                guess = guesser.guess("exact0", fixNames, xValues, yValues, errValues, map, idNums, nID);
+                //  guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
+            } catch (Exception exe) {
+                // Fallback to guessing uing rubric
+                guess = oldGuess(xValues, yValues, map, idNums, nID);
+            }
+            ;
         } else {
-            guesses = oldGuess(xValues, yValues, map, idNums, nID);
+            guess = oldGuess(xValues, yValues, map, idNums, nID);
         }
-        return guesses;
+        return guess;
     }
-    
+
+
     default double[] ANNguess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
         int nPars = CESTFitFunction.getNPars(map);
         double[] guesses = new double[nPars];

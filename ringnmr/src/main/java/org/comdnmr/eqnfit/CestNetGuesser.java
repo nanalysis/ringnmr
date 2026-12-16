@@ -13,6 +13,7 @@ import java.util.*;
 public class CestNetGuesser extends NetGuesser {
 
     public static final int X_OFFSET = 0, X_B1 = 1, X_TEX = 2, X_FIELD_X = 3;
+    private static CestNetGuesser guesser = null;
 
     public static Settings cestSettings() {
         Settings s = new Settings();
@@ -27,6 +28,13 @@ public class CestNetGuesser extends NetGuesser {
 
     public static CestNetGuesser fromOnnx(String onnxPath) throws Exception {
         return new CestNetGuesser(sidecarFor(onnxPath), new OnnxInference(onnxPath));
+    }
+
+    public static CestNetGuesser getGuesser() throws Exception {
+        if (guesser == null) {
+            guesser = fromOnnx("/Users/brucejohnson/nmrfx_models/cestnet.onnx");
+        }
+        return guesser;
     }
 
     public CestNetGuesser(File sidecarJson, Inference inference) throws IOException {

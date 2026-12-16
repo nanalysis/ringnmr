@@ -711,7 +711,7 @@ public enum CPMGEquation implements EquationType {
         double[] guess;
         if (
                 Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
-                        && (getName() != "NOEX")
+                        && (!Objects.equals(getName(), "NOEX"))
         ) {
             try {
                 CpmgNetGuesser guesser = CpmgNetGuesser.getGuesser();

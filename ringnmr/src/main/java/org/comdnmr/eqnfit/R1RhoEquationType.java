@@ -25,6 +25,7 @@ package org.comdnmr.eqnfit;
 import org.comdnmr.util.CoMDPreferences;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -46,7 +47,36 @@ public interface R1RhoEquationType extends EquationType {
     }
 
     @Override
-    public default double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
+    default public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
+        double[] guess;
+        if (
+                Boolean.TRUE.equals(CoMDPreferences.getNeuralNetworkGuess())
+                        && (!Objects.equals(getName(), "NOEX"))
+        ) {
+            try {
+                String[] parNames = getParNames();
+                R1rhoNetGuesser guesser = R1rhoNetGuesser.getGuesser();
+                String[] fixNames = new String[parNames.length];
+                int k = 0;
+                for (String par : parNames) {
+                    fixNames[k] = parNames[k].equals("dPPM") ? "deltaCPPM" : parNames[k];
+                    k++;
+                }
+                guess = guesser.guess("exact0", fixNames, xValues, yValues, errValues, map, idNums, nID);
+                //  guess = guessNeuralNetwork(xValues, yValues, map, idNums, nID);
+            } catch (Exception exe) {
+                // Fallback to guessing uing rubric
+                guess = oldGuess(xValues, yValues, errValues, map, idNums, nID);
+            }
+            ;
+        } else {
+            guess = oldGuess(xValues, yValues, errValues, map, idNums, nID);
+        }
+        return guess;
+    }
+
+
+    public default double[] oldGuess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
         int nPars = R1RhoFitFunction.getNPars(map);
         Optional<double[]> simGuessesOpt = R1RhoFitter.getGuesses();
         double[] guesses = new double[nPars];
@@ -65,7 +95,7 @@ public interface R1RhoEquationType extends EquationType {
                     guesses[map1[1]] = simGuesses[1];
                 } else {
                     guesses[map1[0]] = CoMDPreferences.getCPMGMaxFreq() / 2.0;
-                   // guesses[map1[0]] = CESTEquations.cestKexGuess(peaks, "r1rho"); //112.0; //kex
+                    // guesses[map1[0]] = CESTEquations.cestKexGuess(peaks, "r1rho"); //112.0; //kex
                     guesses[map1[1]] = CESTEquations.cestPbGuess(peaks, xy[yIndex], "r1rho"); //0.1; //pb
                 }
                 guesses[map1[2]] = 0.0; //-250 * 2.0 * Math.PI; //deltaA
