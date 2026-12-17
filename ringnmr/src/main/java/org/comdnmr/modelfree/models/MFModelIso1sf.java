@@ -178,27 +178,27 @@ public class MFModelIso1sf extends MFModelIso2f {
     @Override
     public double[] getStart() {
         if (includeEx) {
-            return getParValues(targetTau, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0, 2.0);
+            return getParValues(targetTau, slowLimit() / 2.0, 0.5, targetTau / 4.0, 2.0);
         } else {
-            return getParValues(targetTau, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0);
+            return getParValues(targetTau, slowLimit() / 2.0, 0.5, targetTau / 4.0);
         }
     }
 
     @Override
     public double[] getLower() {
         if (includeEx) {
-            return getParValues(tauLower(), 0.001, 0.0, SLOW_LIMIT, 0.0);
+            return getParValues(tauLower(), 0.001, 0.0, slowLimit(), 0.0);
         } else {
-            return getParValues(tauLower(), 0.001, 0.0, SLOW_LIMIT);
+            return getParValues(tauLower(), 0.001, 0.0, slowLimit());
         }
     }
 
     @Override
     public double[] getUpper() {
         if (includeEx) {
-            return getParValues(tauUpper(), SLOW_LIMIT, 1.0, targetTau / 2.0, 100.0);
+            return getParValues(tauUpper(), slowLimit(), 1.0, targetTau / 2.0, 100.0);
         } else {
-            return getParValues(tauUpper(), SLOW_LIMIT, 1.0, targetTau / 2.0);
+            return getParValues(tauUpper(), slowLimit(), 1.0, targetTau / 2.0);
 
         }
     }

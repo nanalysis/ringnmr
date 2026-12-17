@@ -30,7 +30,17 @@ import java.util.List;
  */
 public abstract class MFModel {
 
-    public final static double SLOW_LIMIT = 0.15;
+    /**
+     * Boundary between the fast and slow internal channels, as a fraction of the
+     * tumbling time. At the reference tau_M of 10 ns this reproduces the 0.15 ns
+     * split that was previously hard-coded, but it now tracks tau_M, so the fast
+     * box does not swallow a growing share of the resolvable range as the
+     * molecule gets larger. See {@link MFModelIso#slowLimit()}.
+     */
+    public final static double SLOW_LIMIT_FRACTION = 0.015;
+
+    /** Tumbling time assumed when targetTau has not been set (ns). */
+    public final static double REFERENCE_TAU_M = 10.0;
     int nPars;
     boolean fitTau;
     boolean includeEx;

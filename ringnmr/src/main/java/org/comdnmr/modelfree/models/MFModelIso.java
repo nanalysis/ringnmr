@@ -52,11 +52,25 @@ public abstract class MFModelIso extends MFModel {
         }
     }
 
+    /**
+     * Returns the fast/slow channel boundary for this model, in ns.
+     *
+     * <p>Scales with the tumbling time rather than sitting at a fixed 0.15 ns: a
+     * motion is fast or slow relative to tau_M, not in absolute terms, and at
+     * tau_M = 25 ns a fixed boundary leaves the fast box covering a far larger
+     * share of the resolvable range than at 4 ns.
+     *
+     * <p>Every value must agree with the tau_f/tau_s box split used by
+     * {@link MFModelIso2sf} and by {@link MFModelIso1f}/{@link MFModelIso1s};
+     * otherwise normalizeChannels can route a mode into a channel whose bounds
+     * cannot hold it. That is why the bounds call this method rather than
+     * reading a constant.
+     *
+     * @return the boundary in ns
+     */
     public double slowLimit() {
-        // Must equal the tau_f/tau_s box split used by MFModelIso2sf and by
-        // MFModelIso1f/1s; otherwise normalizeChannels can route a mode into a
-        // channel whose bounds cannot hold it.
-        return SLOW_LIMIT;
+        double tau = targetTau > 0.0 ? targetTau : REFERENCE_TAU_M;
+        return SLOW_LIMIT_FRACTION * tau;
     }
 
 

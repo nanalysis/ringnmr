@@ -127,9 +127,9 @@ public class MFModelIso1s extends MFModelIso {
     @Override
     public double[] getLower() {
         if (includeEx) {
-            return getParValues(tauLower(), 0.0, SLOW_LIMIT, 0.0);
+            return getParValues(tauLower(), 0.0, slowLimit(), 0.0);
         } else {
-            return getParValues(tauLower(), 0.0, SLOW_LIMIT);
+            return getParValues(tauLower(), 0.0, slowLimit());
         }
     }
 

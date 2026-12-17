@@ -110,7 +110,10 @@ public class FitR1R2NOEModelTest {
     public void testModel2() {
         String modelName = "2sf";
         double tau = 20.0;
-        double[] pars = {0.3, 0.0, 0.3, 0.2};
+        // tau_s must sit above slowLimit(), which is 0.3 ns at tauM = 20.  This
+        // is testModel1's case at twice the tumbling time, so the slow mode has
+        // to scale with it to stay in the slow channel.
+        double[] pars = {0.3, 0.0, 0.3, 0.4};
         double[] sfs = {600.0e6, 800.0e6};
 
         RelaxFit relaxFit = makeRelaxFit();

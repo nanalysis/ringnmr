@@ -141,9 +141,9 @@ public class MFModelIso2f extends MFModelIso1f {
     @Override
     public double[] getUpper() {
         if (includeEx) {
-            return getParValues(tauUpper(), 1.0, SLOW_LIMIT, 1.0, 100.0);
+            return getParValues(tauUpper(), 1.0, slowLimit(), 1.0, 100.0);
         } else {
-            return getParValues(tauUpper(), 1.0, SLOW_LIMIT, 1.0);
+            return getParValues(tauUpper(), 1.0, slowLimit(), 1.0);
 
         }
     }

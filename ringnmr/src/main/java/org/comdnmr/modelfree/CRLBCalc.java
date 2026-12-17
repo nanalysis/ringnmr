@@ -16,7 +16,7 @@ public class CRLBCalc {
     private boolean atLowerBound(MFModelIso2sf.ORDERPARS op, MFModelIso2sf model, double tol) {
 
         double v = op.getParam(model);
-        double lo = op.getLowerBound();          // wherever your optimiser bounds live
+        double lo = op.getLowerBound(model);     // the model's own bound, which for tau_s tracks tau_M
         return (v - lo) <= tol * Math.max(Math.abs(lo), 1e-3);
     }
 

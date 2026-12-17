@@ -293,9 +293,9 @@ public class RegularizationFitSpec extends FitSpec {
      *   <li><em>One fast motion</em> (τ below {@code TAU_THOLD}):
      *       S²f = S², τf = 0, S²s = 1, τs = 0.</li>
      *   <li><em>One fast motion with non-zero τ_f</em>
-     *       (τ in (TAU_THOLD, SLOW_LIMIT]):
+     *       (τ in (TAU_THOLD, {@code slowLimit}]):
      *       S²f = S², τf = τ, S²s = 1, τs = 0.</li>
-     *   <li><em>One slow motion</em> (τ above {@code SLOW_LIMIT}):
+     *   <li><em>One slow motion</em> (τ above {@code slowLimit}):
      *       S²f = 1, τf = 0, S²s = S², τs = τ.</li>
      *   <li><em>Two instantaneous motions</em> (both τ below {@code TAU_THOLD}):
      *       S²f = S²1 × S²2, τf = τs = 0, S²s = 1.</li>
@@ -305,7 +305,12 @@ public class RegularizationFitSpec extends FitSpec {
      *       Sorted so that τf &lt; τs.</li>
      * </ul>
      *
-     * @param params parameter values from the optimizer
+     * @param params    parameter values from the optimizer
+     * @param fitTau      whether tau_M was a fitted parameter, which sets the
+     *                    offset of the local parameters within {@code params}
+     * @param slowLimit   the fast/slow channel boundary in ns, from
+     *                    {@link org.comdnmr.modelfree.models.MFModelIso#slowLimit()};
+     *                    it scales with tau_M rather than being a constant
      * @return the processed parameter array
      */
     protected double[] processParamsAfterFit(double[] params, boolean fitTau, double slowLimit) {

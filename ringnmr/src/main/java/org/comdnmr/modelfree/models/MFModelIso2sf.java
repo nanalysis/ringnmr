@@ -60,7 +60,7 @@ public class MFModelIso2sf extends MFModelIso2s {
             }
 
             @Override
-            public double getLowerBound() {
+            public double getLowerBound(MFModelIso2sf model) {
                 return 0.0;
             }
         },
@@ -76,7 +76,7 @@ public class MFModelIso2sf extends MFModelIso2s {
             }
 
             @Override
-            public double getLowerBound() {
+            public double getLowerBound(MFModelIso2sf model) {
                 return 0.0;
             }
 
@@ -93,7 +93,7 @@ public class MFModelIso2sf extends MFModelIso2s {
             }
 
             @Override
-            public double getLowerBound() {
+            public double getLowerBound(MFModelIso2sf model) {
                 return 0.0;
             }
 
@@ -110,7 +110,7 @@ public class MFModelIso2sf extends MFModelIso2s {
             }
 
             @Override
-            public double getLowerBound() {
+            public double getLowerBound(MFModelIso2sf model) {
                 return 0.0;
             }
 
@@ -126,7 +126,7 @@ public class MFModelIso2sf extends MFModelIso2s {
                 return model.tauS;
             }
 
-            /** Floor at SLOW_LIMIT so the slow box is [SLOW_LIMIT, targetTau/2],
+            /** Floor at slowLimit() so the slow box is [slowLimit(), targetTau/2],
              *  the same box MFModelIso1s uses.  Together with the tau_f ceiling
              *  in getUpper() this makes the two channels disjoint, which breaks
              *  the (sf2,tauF) <-> (ss2,tauS) exchange symmetry by construction
@@ -134,8 +134,8 @@ public class MFModelIso2sf extends MFModelIso2s {
              *  A thresholded slow mode is still pinned to zero: ThresholdedPars
              *  .threshold() rewrites this bound to 0 after getLower() builds it. */
             @Override
-            public double getLowerBound() {
-                return MFModel.SLOW_LIMIT;
+            public double getLowerBound(MFModelIso2sf model) {
+                return model.slowLimit();
             }
         };
 
@@ -153,7 +153,7 @@ public class MFModelIso2sf extends MFModelIso2s {
 
         public abstract double getParam(MFModelIso2sf model);
 
-        public abstract double getLowerBound();
+        public abstract double getLowerBound(MFModelIso2sf model);
     }
 
     double tauF;
@@ -503,9 +503,9 @@ public class MFModelIso2sf extends MFModelIso2s {
     @Override
     public double[] getStart() {
         if (includeEx) {
-            return getParValues(targetTau, 0.5, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0, 2.0);
+            return getParValues(targetTau, 0.5, slowLimit() / 2.0, 0.5, targetTau / 4.0, 2.0);
         } else {
-            return getParValues(targetTau, 0.8, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0);
+            return getParValues(targetTau, 0.8, slowLimit() / 2.0, 0.5, targetTau / 4.0);
         }
     }
 
@@ -513,11 +513,11 @@ public class MFModelIso2sf extends MFModelIso2s {
     public double[] getLower() {
         final double[] lower;
         if (includeEx) {
-            lower = getParValues(tauLower(), 0.0, ORDERPARS.TAUF.getLowerBound(),
-                    0.0, ORDERPARS.TAUS.getLowerBound(), 0.0);
+            lower = getParValues(tauLower(), 0.0, ORDERPARS.TAUF.getLowerBound(this),
+                    0.0, ORDERPARS.TAUS.getLowerBound(this), 0.0);
         } else {
-            lower = getParValues(tauLower(), 0.0, ORDERPARS.TAUF.getLowerBound(),
-                    0.0, ORDERPARS.TAUS.getLowerBound());
+            lower = getParValues(tauLower(), 0.0, ORDERPARS.TAUF.getLowerBound(this),
+                    0.0, ORDERPARS.TAUS.getLowerBound(this));
         }
         if (thresholdedPars != null) {
             thresholdedPars.threshold(lower, true, fitTau);
@@ -529,9 +529,9 @@ public class MFModelIso2sf extends MFModelIso2s {
     public double[] getUpper() {
         final double[] upper;
         if (includeEx) {
-            upper = getParValues(tauUpper(), 1.0, SLOW_LIMIT, 1.0, targetTau / 2.0, 100.0);
+            upper = getParValues(tauUpper(), 1.0, slowLimit(), 1.0, targetTau / 2.0, 100.0);
         } else {
-            upper = getParValues(tauUpper(), 1.0, SLOW_LIMIT, 1.0, targetTau / 2.0);
+            upper = getParValues(tauUpper(), 1.0, slowLimit(), 1.0, targetTau / 2.0);
         }
         if (thresholdedPars != null) {
             thresholdedPars.threshold(upper, false, fitTau);
