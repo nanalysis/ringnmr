@@ -541,6 +541,8 @@ public abstract class FitSpec {
             weightMeans[j] = weightStats.getMean();
         }
 
+        double dofScale = residualDofScale(nDatapoints, nParameters);
+
         for (int k = 0; k < nParameters; k++) {
             DescriptiveStatistics parameterStats = new DescriptiveStatistics(parameters[k]);
             parameterEstimates[k] = getAverage(parameterStats);
@@ -555,9 +557,35 @@ public abstract class FitSpec {
                 covjk /= nReps;
                 variance += covjk * covjk;
             }
-            parameterErrors[k] = Math.sqrt(variance);
+            parameterErrors[k] = Math.sqrt(variance) * dofScale;
         }
         return Pair.of(parameterEstimates, parameterErrors);
+    }
+
+    /**
+     * Returns the factor that corrects a weight-resampling error estimate for
+     * residual shrinkage.
+     *
+     * <p>A weight-based bootstrap induces parameter variability only in proportion to
+     * the fit residuals, and fitting {@code p} parameters to {@code n} observations
+     * leaves residuals with expected sum of squares {@code (n - p) * sigma^2} rather
+     * than {@code n * sigma^2}. The returned {@code sqrt(n / (n - p))} undoes that.
+     * It does not apply to {@link BootstrapMode#PARAMETRIC}, which draws fresh noise
+     * rather than reweighting residuals.
+     *
+     * <p>This uses the nominal parameter count. A penalized fit has effective degrees
+     * of freedom below {@code p}, so for {@link RegularizationFitSpec} the correction
+     * overshoots - the conservative direction when penalized error bars are being
+     * compared against unpenalized ones.
+     *
+     * @param nObservations the number of fitted observations
+     * @param nParameters   the number of fitted parameters
+     * @return the multiplicative correction, or 1.0 if the fit has no residual
+     *         degrees of freedom
+     */
+    protected static double residualDofScale(int nObservations, int nParameters) {
+        int dof = nObservations - nParameters;
+        return dof <= 0 ? 1.0 : Math.sqrt((double) nObservations / dof);
     }
 
     protected static boolean[] flagSpuriousReplicates(double[] crossResiduals) {
