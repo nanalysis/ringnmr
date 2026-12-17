@@ -1735,6 +1735,7 @@ Residue	 Peak	GrpSz	Group	Equation	   RMS	   AIC	Best	     R2	  R2.sd	    Rex	 R
             Map<String, Integer> fieldMap = new HashMap<>();
             Map<String, Integer> typeMap = new HashMap<>();
             List<String> header;
+            double fieldMult = 1.0;
             DynamicsSource dynamicsSourceFactory = new DynamicsSource(true, true, true, true);
             while (true) {
                 String line = fileReader.readLine();
@@ -1762,6 +1763,12 @@ Residue	 Peak	GrpSz	Group	Equation	   RMS	   AIC	Best	     R2	  R2.sd	    Rex	 R
                         header.add(field.toUpperCase());
                     }
                     iField = header.indexOf("FIELD");
+                    if (iField == -1) {
+                        iField = header.indexOf("B0");
+                        if (iField != -1) {
+                            fieldMult = 42.58;
+                        }
+                    }
                     iAtom = header.indexOf("ATOM");
                     iRes = header.indexOf("RESIDUE");
                     if (iRes == -1) {
@@ -1830,7 +1837,7 @@ Residue	 Peak	GrpSz	Group	Equation	   RMS	   AIC	Best	     R2	  R2.sd	    Rex	 R
                             subType = matcher.group(1);
                             b0Field = Double.parseDouble(matcher.group(2));
                         } else {
-                            b0Field = Double.parseDouble(fields[iField]);
+                            b0Field = Double.parseDouble(fields[iField]) * fieldMult;
                             subType = type;
                         }
                         String id = fileName + "_" + subType + "_" + Math.round(b0Field);
