@@ -31,6 +31,7 @@ import org.comdnmr.fit.FitQuality;
 import org.comdnmr.util.CoMDOptions;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -286,8 +287,12 @@ public abstract class FitFunction implements MultivariateFunction {
     }
 
     public double[] guess() {
-        double[] guess = equation.guess(xValues, yValues, map, idNums, nID);
+        double[] guess = equation.guess(xValues, yValues, errValues, map, idNums, nID);
         return guess;
+    }
+
+    public List<double[]> guesses() {
+        return equation.guesses(xValues, yValues, errValues, map, idNums, nID);
     }
 
     public double[][] boundaries(double[] guesses) {

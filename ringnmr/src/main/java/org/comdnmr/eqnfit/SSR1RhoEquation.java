@@ -172,7 +172,7 @@ public enum SSR1RhoEquation implements EquationType {
     }
 
     @Override
-    public double[] guess(double[][] xValues, double[] yValues, int[][] map, int[] idNums, int nID) {
+    public double[] guess(double[][] xValues, double[] yValues, double[] errValues, int[][] map, int[] idNums, int nID) {
         return new double[]{1.0e-6, 1.0};
     }
 
