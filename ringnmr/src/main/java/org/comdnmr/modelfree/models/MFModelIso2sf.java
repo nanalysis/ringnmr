@@ -259,6 +259,18 @@ public class MFModelIso2sf extends MFModelIso2s {
         double ss2 = this.ss2;
         double sf2 = this.sf2;
 
+        // Collapse a slow channel that carries no amplitude BEFORE the products
+        // below are cached.  tauPrime, tauMPlusTauS and the tauS products are all
+        // functions of tauS, so collapsing afterwards leaves them holding values
+        // for a tauS that is no longer in force.  Today that is invisible only
+        // because the zeroed amplitudes multiply those stale denominators to zero
+        // in both term2 and term4; reorder the block or reuse tauPrime elsewhere
+        // and it becomes a real bug.
+        if ((sf2 / sN) * (1.0 - ss2) < 1.0e-4) {
+            tauS = 0.0;
+            ss2 = 1.0;
+        }
+
         // TODO: Exactly the same as 1sf. Should think about DRY
         double tauMTimesPt4 = 0.4 * tauM;
         double tauM2 = tauM * tauM;
@@ -274,10 +286,6 @@ public class MFModelIso2sf extends MFModelIso2s {
         double tauM2TimesTauF2 = tauM2 * tauF2;
         double tauM2TimesTauS2 = tauM2 * tauS2;
         double tauM2TimesTauF2TimesTauS2 = tauM2 * tauF2 * tauS2;
-        if ((sf2 / sN) * (1.0 - ss2) < 1.0e-4) {
-            tauS = 0.0;
-            ss2 = 1.0;
-        }
         double[] js = new double[omegas.length];
         int index = 0;
         double w2 = 0.0, w3 = 0.0, w4 = 0.0;
