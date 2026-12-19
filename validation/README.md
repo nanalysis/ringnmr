@@ -49,6 +49,7 @@ cannot parse. `ringcmd-clore` is the same thing against the Clore-form build.
 | `run_conf.sh` | λ = 4 / 0.25 topped to 10 seeds; λ = 8 / 0.1 added | 0–9 |
 | `run_cons.sh` | λ = 16 / 1.0 topped on p80; λ = 16 / 1.0 on GCN4 | 0–9 |
 | `run_gcn4*.sh` | the GCN4 λ ladder (`g0`, `g4`, `g8`, `g16`, `g32`) | 0–9 |
+| `run_2field*.sh` | the two-field arm — see below | 0–9 |
 | `run_clore*.sh`, `ablate*.jsh` | the Clore three-Lorentzian form ablation | — |
 | `run_route1.sh`, `run_rest.sh` | the Bayesian-sampler error-accuracy comparison | — |
 
@@ -86,6 +87,13 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `agg_check.py` | pooled vs per-seed RMSE estimator isolation |
 | `hoist_equiv.py` | the slow-channel collapse hoist, term by term |
 | `figs12.py` | figure 1 and 2 regeneration |
+| `twofield_analyze.py` | AICc / bagging / regularization within each field count |
+| `xfield_test.py` | two-field regularization vs three-field AICc, paired |
+| `degrade.py` | what each selector loses when a field is dropped |
+
+`xfield_test.py` and `degrade.py` reuse `twofield_analyze.py`'s setup by `exec`-ing
+its preamble from an absolute path in this directory. Moving or renaming
+`twofield_analyze.py` breaks both.
 
 Earlier numbered drafts of several scorers (`livecount`, `livecount2`;
 `roughness`, `roughness2`; `errcheck`, `errcheck2`) are not committed. Only the
@@ -117,6 +125,11 @@ directories, unversioned). The sweeps read two designs:
 | --- | --- | --- | --- | --- |
 | p80 | `sim_500_700_900_n2f/trial_relax_n1_s{0..9}.csv` | 10.0 | 240 = 80 × 3 fields | `trial_truth.csv`, 22 Sep 2026 |
 | GCN4 | `gcn4sim/trial_relax_n1_s{0..9}.csv` | 17.5 | 147 = 49 × 3 fields | `trial_truth.csv`, 18 Dec 2026 |
+| p80, 2 field | `sim_500_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
+
+Only the `n1` relax files are ever read. The `n2` files beside them carry exactly
+twice the error bars on an independent noise draw and no sweep has ever touched
+them; `trial_dens_*` is not read either.
 
 The seed selects a noise realization already on disk, not a fit-side random seed, so
 a cell is fully determined by (design, seed, λ, stringency). That is what makes the
@@ -127,6 +140,32 @@ without re-running the first five.
 that `gendata.sh` no longer reproduces. Every p80 number in these sweeps is scored
 against a dataset whose generation cannot be replayed. The GCN4 design does not have
 this problem.
+
+## The two-field arm
+
+`sim_500_900_2field` is a row filter of `sim_500_700_900_n2f`, not a regenerated
+simulation: the 500 and 900 MHz rows are bit-identical to the parent and the 700
+MHz rows are dropped. Seed *s* is therefore the same experiment minus one field,
+which makes every per-seed pairing against the parent exact. The derivation is in
+that directory's `PROVENANCE.md`.
+
+No code change was needed on the fit side. `getNFields()` reads the per-residue
+data list, so the fit adapts to whatever fields the file holds; there is no
+`-fields` option on `fit` (`--fields` exists only on `simulate`). The scorers read
+only `Residue`, `Sf2`, `Ss2`, `TauM`, `Tau_f`, `Tau_s` from truth, so the parent's
+field-dependent CRLB columns never enter — but they are stale for this design and
+anything new that reads them will be wrong.
+
+Two arms were run, both at ten seeds:
+
+| Tag | Method | Pairs with |
+| --- | --- | --- |
+| `f2L8S10` | regularization, λ = 8, stringency 1.0 | `p8st10` |
+| `f2ref` | conventional + bagging, flags verbatim from `run_route1.sh` | `pars115r1` |
+
+Having `f2ref` is what makes the comparison honest: without a two-field AICc
+baseline the only available denominator is a three-field conventional run, which
+confounds selector with field count.
 
 ## Which build these ran against
 
