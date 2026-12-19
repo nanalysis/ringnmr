@@ -1,0 +1,152 @@
+# Validation harness for the regularization arm
+
+The scripts that produced every number in the model-free regularization validation
+work: the λ sweeps, the λ × stringency surface, the stringency sweep, the detection
+and accuracy tallies, the bagging and Clore-form comparators, and the error-bar
+checks.
+
+They are committed verbatim, as they ran. Nothing has been rewritten for
+portability — the paths below are hardcoded and must be adjusted before a rerun.
+Verbatim is deliberate: these are the record of what produced the published
+numbers, and a cleanup that silently changed a result would be worse than an
+inconvenient path.
+
+## Layout
+
+    drivers/    shell drivers + the ringcmd launchers; one invocation per fit
+    analysis/   python scorers; all read the fitpars tables the drivers write
+
+## The unit of work
+
+`drivers/run_str.sh <gcn4|p80> <seed> <lambda> <stringency> <outname>` is one cell
+of every sweep. It resolves the design to a data root and a τM, runs one fit, then
+scores it:
+
+    ringcmd-lambdaopt fit $DATA $RES -tauM $TAUM -fitTauM -r2Limit 0.0 \
+      -tauMFraction 0.35 -bootstrapMode bayesian -nReplicates 100 -useMedian \
+      -j0Mode independent -method regularization -lambdaScale $LAM \
+      -stringency $STR -complexityMode hybrid
+
+    python src/protein_result.py --simfile $ROOT/trial_truth.csv \
+      --dir $PROJ --data-dir $RES
+
+Only `-lambdaScale` and `-stringency` vary across the whole grid. The three
+bootstrap flags are error-bar machinery and are present in every regularization
+run; they are not the bagging comparator, which needs `-method bagging` and takes
+neither λ nor stringency.
+
+`drivers/ringcmd-lambdaopt` is a six-line launcher for
+`org.comdnmr.datasets.RingCmd` from this tree's built dist. It exists only because
+the dist's own `ringcmd` uses `[[ -v ]]`, which bash 3.2 — `/bin/sh` on macOS —
+cannot parse. `ringcmd-clore` is the same thing against the Clore-form build.
+
+## Drivers
+
+| Driver | What it sweeps | Seeds |
+| --- | --- | --- |
+| `run_str_all.sh` | stringency at λ = 8 — p80 at 0.25 / 0.5 / 1.0 / 2.0, GCN4 at 0.25 / 0.5 / 1.0 | 0–9 |
+| `run_grid.sh` | the surface — λ ∈ {2, 4, 16} × stringency ∈ {0.25, 0.5, 1.0, 2.0}, p80 | 0–4 |
+| `run_conf.sh` | λ = 4 / 0.25 topped to 10 seeds; λ = 8 / 0.1 added | 0–9 |
+| `run_cons.sh` | λ = 16 / 1.0 topped on p80; λ = 16 / 1.0 on GCN4 | 0–9 |
+| `run_gcn4*.sh` | the GCN4 λ ladder (`g0`, `g4`, `g8`, `g16`, `g32`) | 0–9 |
+| `run_clore*.sh`, `ablate*.jsh` | the Clore three-Lorentzian form ablation | — |
+| `run_route1.sh`, `run_rest.sh` | the Bayesian-sampler error-accuracy comparison | — |
+
+The λ = 8 row of the surface comes from `run_str_all.sh` rather than being re-run,
+which is why `surface.py` maps λ = 8 to the `p8st*` output tags and every other λ to
+`pL<λ>S<str>`. `run_grid.sh` excludes λ = 0 deliberately — at λ = 0 the build routes
+the fit to the `2sf Control` column and leaves `Regularization` degenerate, so it is
+not a comparable point on a λ axis. The reason is repeated in a comment in the
+script.
+
+## Analysis
+
+All of `analysis/` reads the `fitpars/*.txt` tables with `csv.DictReader`, prepends
+the mffit sandbox to `sys.path`, clears `sys.argv`, and imports `mf_figures` for
+`internal_motions` and `match_motions`. `hoist_equiv.py` is the exception: it is a
+self-contained transcription of `calc()`'s term arithmetic and needs no data.
+
+| Script | Produces |
+| --- | --- |
+| `str_analyze.py` | the stringency sweep tables, both designs |
+| `surface.py` | the 16-cell λ × stringency surface, 5 seeds |
+| `confirm.py` | the 10-seed confirmation of four grid cells |
+| `cons_analyze.py` | the λ = 16 / 1.0 conservative cell, both designs |
+| `spur_weights.py`, `spur_thresh.py` | spurious-motion amplitudes; the weight-floor re-tally |
+| `spurious.py` | how much J a spurious channel carries |
+| `bag_analyze.py`, `vs_bagging.py` | the bagging comparator |
+| `gcn4_analyze.py`, `gcn4_sweep.py`, `gcn4_lam0.py`, `gcn4_region.py` | the GCN4 arm |
+| `lambda_full.py`, `lambda_paired.py`, `lambda_tables.py` | the λ ladder on the 80-residue design |
+| `compare_clore2.py` | product form vs Clore three-Lorentzian, same λ |
+| `compare_route1.py` | the Bayesian-sampler route comparison |
+| `errcheck_final.py`, `boot_ci.py`, `boot_det.py` | reported error vs across-seed SD; bootstrap CIs |
+| `bothlive.py` | whether the penalty earns its keep on genuinely two-timescale residues |
+| `livecount3.py` | channel detection in live-mode strata |
+| `roughness3.py` | paired test on residue-to-residue scatter |
+| `agg_check.py` | pooled vs per-seed RMSE estimator isolation |
+| `hoist_equiv.py` | the slow-channel collapse hoist, term by term |
+| `figs12.py` | figure 1 and 2 regeneration |
+
+Earlier numbered drafts of several scorers (`livecount`, `livecount2`;
+`roughness`, `roughness2`; `errcheck`, `errcheck2`) are not committed. Only the
+final version of each is here, and some of the earlier ones are wrong —
+`livecount3.py` fixed a ps/ns unit error that the first two had.
+
+## Paths that must be adjusted
+
+Four families, all absolute:
+
+1. **The scratchpad**, `/private/tmp/claude-501/s/085758198646/scratchpad` — every
+   driver resolves `run_str.sh` and its sibling drivers through `$S`. Point `S` at
+   `validation/drivers` instead.
+2. **The mffit sandbox**, `/Users/brucejohnson/Development/nanalysis/sandbox/mffit`
+   — the data root and the import path for `mf_figures`. Appears in nearly every
+   file.
+3. **The python interpreter**,
+   `/opt/homebrew/Caskroom/miniforge/base/envs/npmatplot/bin/python` — in the five
+   drivers that score in-process.
+4. **The built dist**, `ringnmr/target/ringnmr-1.41-bin/ringnmr-1.41` — in the two
+   `ringcmd-*` launchers. Relative to this tree, so it only needs the tree rebuilt.
+
+## Data is not in this repo
+
+The simulated datasets live in the mffit sandbox (about 14 GB across 41
+directories, unversioned). The sweeps read two designs:
+
+| Design | Input, one per seed | τM (ns) | Rows | Truth |
+| --- | --- | --- | --- | --- |
+| p80 | `sim_500_700_900_n2f/trial_relax_n1_s{0..9}.csv` | 10.0 | 240 = 80 × 3 fields | `trial_truth.csv`, 22 Sep 2026 |
+| GCN4 | `gcn4sim/trial_relax_n1_s{0..9}.csv` | 17.5 | 147 = 49 × 3 fields | `trial_truth.csv`, 18 Dec 2026 |
+
+The seed selects a noise realization already on disk, not a fit-side random seed, so
+a cell is fully determined by (design, seed, λ, stringency). That is what makes the
+paired-by-seed t-tests legitimate and lets a sweep be topped up from 5 to 10 seeds
+without re-running the first five.
+
+**Known provenance defect.** The p80 `trial_truth.csv` is a 22 September 2026 file
+that `gendata.sh` no longer reproduces. Every p80 number in these sweeps is scored
+against a dataset whose generation cannot be replayed. The GCN4 design does not have
+this problem.
+
+## Which build these ran against
+
+| Runs | Build |
+| --- | --- |
+| stringency sweep (`p8st*`, `g8st*`), 18 Dec 13:26–15:58 | `5093a408` |
+| λ × stringency grid, confirmation, conservative cell, 18 Dec 16:41 onward | `a3e615cf` |
+
+The split is safe: the only change between them is the slow-channel collapse hoist,
+verified a no-op on these fits by re-running one GCN4 cell on both builds — the
+`g8st10_rehoist` arm, whose `sf2`, `ss2`, `tau_f`, `tau_s` and `tau_m` are identical
+to `g8st10`. `hoist_equiv.py` shows the same thing from the arithmetic.
+
+## Two traps in the output tables
+
+`tau_f` in `fitpars` is in **ps** while `tau_s` is in **ns**, and `trial_truth.csv`
+stores both in ns — hence the ×1000 applied to `Tau_f` in every scorer.
+
+In a `-method regularization` run the `Bagging` and `Conventional` columns of
+`fitpars` are **placeholders** (`sf2 = 1.0`, `tau = 0`), not computed arms. Only
+`pars115r1` (80-residue) and `g16` (GCN4) carry real values for those columns, which
+is why `bag_analyze.py` reads from those two directories and not from the sweep
+output.
