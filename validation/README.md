@@ -87,13 +87,34 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `agg_check.py` | pooled vs per-seed RMSE estimator isolation |
 | `hoist_equiv.py` | the slow-channel collapse hoist, term by term |
 | `figs12.py` | figure 1 and 2 regeneration |
-| `twofield_analyze.py` | AICc / bagging / regularization within each field count |
+| `fieldpair_analyze.py` | all three field configurations, degradation, and the lever arm |
+| `conv_check.py` | which averaging convention is in force, and what the other one costs |
+| `twofield_analyze.py` | 500+900 only; superseded by `fieldpair_analyze.py`, kept as that run's record |
 | `xfield_test.py` | two-field regularization vs three-field AICc, paired |
-| `degrade.py` | what each selector loses when a field is dropped |
+| `degrade.py` | **superseded and retracted** — wrong averaging convention, see its header |
 
-`xfield_test.py` and `degrade.py` reuse `twofield_analyze.py`'s setup by `exec`-ing
-its preamble from an absolute path in this directory. Moving or renaming
-`twofield_analyze.py` breaks both.
+`fieldpair_analyze.py` is the one to use. `xfield_test.py` and `degrade.py` reuse
+`twofield_analyze.py`'s setup, and `conv_check.py` reuses
+`fieldpair_analyze.py`'s, by `exec`-ing a preamble from an absolute path in this
+directory; renaming either file breaks its dependants.
+
+## Averaging convention
+
+Ratios are formed as a **ratio of per-seed means**, `mean(arm) / mean(ref)`, and
+the geometric mean runs over the four parameters' ratios. The t beside a ratio is
+computed from the **per-seed ratio vector**, `arm/ref` seed by seed.
+
+Averaging the per-seed ratios instead — `mean(arm/ref)` — is not the same thing,
+and the difference is large enough to change a conclusion: on the three-field to
+two-field degradation the two conventions give 1.050 vs 1.037 for AICc and 1.050
+vs 1.013 for regularization, which is the difference between "they degrade
+identically" and "regularization degrades least". `degrade.py` used the wrong one
+and its numbers were reported and then retracted.
+
+Ratio-of-means is the convention in force: it alone reproduces the published
+0.727 (three-field regularization) and 0.988 (three-field bagging).
+`conv_check.py` demonstrates this. Anything new that reports a ratio here should
+use it.
 
 Earlier numbered drafts of several scorers (`livecount`, `livecount2`;
 `roughness`, `roughness2`; `errcheck`, `errcheck2`) are not committed. Only the
@@ -125,7 +146,8 @@ directories, unversioned). The sweeps read two designs:
 | --- | --- | --- | --- | --- |
 | p80 | `sim_500_700_900_n2f/trial_relax_n1_s{0..9}.csv` | 10.0 | 240 = 80 × 3 fields | `trial_truth.csv`, 22 Sep 2026 |
 | GCN4 | `gcn4sim/trial_relax_n1_s{0..9}.csv` | 17.5 | 147 = 49 × 3 fields | `trial_truth.csv`, 18 Dec 2026 |
-| p80, 2 field | `sim_500_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
+| p80, 500+900 | `sim_500_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
+| p80, 500+700 | `sim_500_700_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
 
 Only the `n1` relax files are ever read. The `n2` files beside them carry exactly
 twice the error bars on an independent noise draw and no sweep has ever touched
@@ -156,12 +178,21 @@ only `Residue`, `Sf2`, `Ss2`, `TauM`, `Tau_f`, `Tau_s` from truth, so the parent
 field-dependent CRLB columns never enter — but they are stale for this design and
 anything new that reads them will be wrong.
 
-Two arms were run, both at ten seeds:
+Two field pairs were built, which differ only in which field is dropped, so
+comparing them isolates the lever arm: 500–900 spans a factor 1.8 in field,
+500–700 only 1.4. Four arms, all at ten seeds:
 
-| Tag | Method | Pairs with |
-| --- | --- | --- |
-| `f2L8S10` | regularization, λ = 8, stringency 1.0 | `p8st10` |
-| `f2ref` | conventional + bagging, flags verbatim from `run_route1.sh` | `pars115r1` |
+| Tag | Design | Method | Pairs with |
+| --- | --- | --- | --- |
+| `f2L8S10` | 500+900 | regularization, λ = 8, stringency 1.0 | `p8st10` |
+| `f2ref` | 500+900 | conventional + bagging, flags verbatim from `run_route1.sh` | `pars115r1` |
+| `f57L8S10` | 500+700 | regularization, λ = 8, stringency 1.0 | `p8st10` |
+| `f57ref` | 500+700 | conventional + bagging, same flags | `pars115r1` |
+
+The 500+700 drivers (`run_2f57*.sh`) are copies of the 500+900 pair with `ROOT`
+and the default tag changed, rather than a parameterization of them — the
+originals had already produced numbers in the write-up, and the harness already
+pairs designs this way (`run_gcn4.sh` beside `run_str.sh`).
 
 Having `f2ref` is what makes the comparison honest: without a two-field AICc
 baseline the only available denominator is a three-field conventional run, which

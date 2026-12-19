@@ -1,3 +1,17 @@
+"""SUPERSEDED -- kept only as the record of a retracted calculation.
+
+This script averages the PER-SEED RATIOS. Every other scorer here, and the
+geoRMSE column throughout the write-up, uses the RATIO OF PER-SEED MEANS. The
+two differ: on the 3f -> 2f degradation they give 1.050 vs 1.037 for AICc and
+1.050 vs 1.013 for regularization, which is the difference between "AICc and
+regularization degrade identically" and "regularization degrades least". The
+first of those was reported and then retracted.
+
+conv_check.py demonstrates the discrepancy and shows that ratio-of-means is the
+convention in force (it alone reproduces the published 0.727 and 0.988).
+
+Use fieldpair_analyze.py instead. Do not take numbers from this file.
+"""
 import sys
 sys.path.insert(0,"/Users/brucejohnson/Development/nanalysis/sandbox/mffit"); sys.argv=[sys.argv[0]]
 import numpy as np, csv
