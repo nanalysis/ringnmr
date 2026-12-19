@@ -27,7 +27,10 @@ DESIGNS=[
  ("500/700/900", BASE/"sim_500_700_900_n2f", "pars115r1", "pars115r1", "p8st10"),
  ("500+900",     BASE/"sim_500_900_2field",  "f2ref",     "f2ref",     "f2L8S10"),
  ("500+700",     BASE/"sim_500_700_2field",  "f57ref",    "f57ref",    "f57L8S10"),
+ ("700+900",     BASE/"sim_700_900_2field",  "f79ref",    "f79ref",    "f79L8S10"),
 ]
+# field ratio of each pair -- the lever arm the fit has to separate modes
+LEVER={"500+900":"1.80x","500+700":"1.40x","700+900":"1.29x"}
 
 T={}
 for r in csv.DictReader((BASE/"sim_500_700_900_n2f"/"trial_truth.csv").open()):
@@ -113,8 +116,15 @@ for name,_,_,_,_ in DESIGNS[1:]:
           f"   F1 {b['f1']:.3f} vs {ref['f1']:.3f}")
     print(f"{'':13}{cells}")
 
-a=S.get(("500+900",'regularization')); b=S.get(("500+700",'regularization'))
-if a and b:
-    print(f"\n### Lever arm: 500+700 / 500+900, regularization, paired by seed")
-    print(f"  " + "  ".join(f"{p} {b['per'][p].mean()/a['per'][p].mean():.3f}(t{t_of(b['per'][p]/a['per'][p]):+.1f})" for p in SCORED))
-    print(f"  geo {geo(b,a):.3f}   found {a['found']} -> {b['found']}   spurious {a['spur']} -> {b['spur']}")
+print(f"\n### Lever arm: each two-field pair against 500+900, regularization, paired by seed")
+base=S.get(("500+900",'regularization'))
+if base:
+    print(f"  {'pair':10}{'lever':8}" + "".join(f"{p:>9}" for p in SCORED) + f"{'geo':>9}   found  spur")
+    for name,_,_,_,_ in DESIGNS[1:]:
+        b=S.get((name,'regularization'))
+        if not b: continue
+        cells="".join(f"{b['per'][p].mean()/base['per'][p].mean():>9.3f}" for p in SCORED)
+        print(f"  {name:10}{LEVER[name]:8}{cells}{geo(b,base):>9.3f}   {b['found']:4d}  {b['spur']:4d}")
+        if name!="500+900":
+            ts="  ".join(f"{p} t{t_of(b['per'][p]/base['per'][p]):+.1f}" for p in SCORED)
+            print(f"  {'':18}{ts}")

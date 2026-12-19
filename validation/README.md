@@ -148,6 +148,7 @@ directories, unversioned). The sweeps read two designs:
 | GCN4 | `gcn4sim/trial_relax_n1_s{0..9}.csv` | 17.5 | 147 = 49 × 3 fields | `trial_truth.csv`, 18 Dec 2026 |
 | p80, 500+900 | `sim_500_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
 | p80, 500+700 | `sim_500_700_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
+| p80, 700+900 | `sim_700_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
 
 Only the `n1` relax files are ever read. The `n2` files beside them carry exactly
 twice the error bars on an independent noise draw and no sweep has ever touched
@@ -178,9 +179,17 @@ only `Residue`, `Sf2`, `Ss2`, `TauM`, `Tau_f`, `Tau_s` from truth, so the parent
 field-dependent CRLB columns never enter — but they are stale for this design and
 anything new that reads them will be wrong.
 
-Two field pairs were built, which differ only in which field is dropped, so
-comparing them isolates the lever arm: 500–900 spans a factor 1.8 in field,
-500–700 only 1.4. Four arms, all at ten seeds:
+All three two-field pairs were built. They differ only in which field is
+dropped, which separates two things that the first pair alone confounded — the
+lever arm (the field ratio) and whether the top field is present:
+
+| Design | Lever arm | Contains 900 |
+| --- | --- | --- |
+| 500+900 | 1.80× | yes |
+| 500+700 | 1.40× | no |
+| 700+900 | 1.29× | yes |
+
+Six arms, all at ten seeds:
 
 | Tag | Design | Method | Pairs with |
 | --- | --- | --- | --- |
@@ -188,11 +197,20 @@ comparing them isolates the lever arm: 500–900 spans a factor 1.8 in field,
 | `f2ref` | 500+900 | conventional + bagging, flags verbatim from `run_route1.sh` | `pars115r1` |
 | `f57L8S10` | 500+700 | regularization, λ = 8, stringency 1.0 | `p8st10` |
 | `f57ref` | 500+700 | conventional + bagging, same flags | `pars115r1` |
+| `f79L8S10` | 700+900 | regularization, λ = 8, stringency 1.0 | `p8st10` |
+| `f79ref` | 700+900 | conventional + bagging, same flags | `pars115r1` |
 
-The 500+700 drivers (`run_2f57*.sh`) are copies of the 500+900 pair with `ROOT`
-and the default tag changed, rather than a parameterization of them — the
-originals had already produced numbers in the write-up, and the harness already
-pairs designs this way (`run_gcn4.sh` beside `run_str.sh`).
+The 500+700 and 700+900 drivers (`run_2f57*.sh`, `run_2f79*.sh`) are copies of
+the 500+900 pair with `ROOT` and the default tag changed, rather than a
+parameterization of them — the originals had already produced numbers in the
+write-up, and the harness already pairs designs this way (`run_gcn4.sh` beside
+`run_str.sh`).
+
+What the third pair settled: parameter accuracy degrades monotonically with the
+lever arm for every selector, but detection does not. AICc and bagging lose
+motions according to whether 900 MHz is present (−55 / −72 / −55 and −52 / −62 /
+−49), while regularization is protected only by the wide arm (−4 / −34 / −32).
+The two selector families are limited by different things.
 
 Having `f2ref` is what makes the comparison honest: without a two-field AICc
 baseline the only available denominator is a three-field conventional run, which
