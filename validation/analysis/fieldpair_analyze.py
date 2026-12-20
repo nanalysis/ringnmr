@@ -1,15 +1,22 @@
-"""Field-count and lever-arm study: 500/700/900 vs 500+900 vs 500+700.
+"""Field-count study: 500/700/900 vs all three of its two-field subsets.
 
-All three designs are the same 80 residues and the same noise draws -- the
+All four designs are the same 80 residues and the same noise draws -- the
 two-field inputs are row filters of the three-field data -- so every pairing
-below is exact. The two pairs differ only in which field is dropped, so
-comparing them isolates the lever arm: 500-900 spans a factor 1.8 in field,
-500-700 only 1.4.
+below is exact. The three pairs differ only in which field is dropped, which
+separates the field spread from the presence of the top field:
+
+    500+900   1.80x   contains 900
+    500+700   1.40x   does not
+    700+900   1.29x   contains 900
 
 Supersedes twofield_analyze.py, which covered 500+900 alone and is kept as the
-record of that run. Methodology is cons_analyze.py's, unchanged. Every ratio printed here is a
-ratio of per-seed means (the convention the geoRMSE column has always used);
-the t beside it is computed from the per-seed ratio vector.
+record of that run. Methodology is cons_analyze.py's, unchanged. Every ratio
+printed here is a ratio of per-seed means (the convention the geoRMSE column has
+always used); the t beside it is computed from the per-seed ratio vector -- see
+conv_check.py, and degrade.py for the retracted alternative.
+
+All cells are lambda 8 / stringency 1.0. For the lambda axis at two fields see
+lambda2f_analyze.py, which finds the geoRMSE curves nearly flat over 2-16.
 """
 import sys, csv
 sys.path.insert(0,"/Users/brucejohnson/Development/nanalysis/sandbox/mffit"); sys.argv=[sys.argv[0]]

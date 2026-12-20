@@ -2,7 +2,7 @@
 # Two-field (700+900) AICc + bagging reference arm. Flags copied verbatim from
 # run_route1.sh, which produced pars115r1 on the parent 3-field design --
 # only the data file differs, so the comparison isolates field count.
-# usage: run_2field_ref.sh <seed> <outname>
+# usage: run_2f79_ref.sh <seed> <outname>
 set -e
 SEED=$1
 OUTNAME=${2:-f79ref}

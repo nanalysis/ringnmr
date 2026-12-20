@@ -1,7 +1,7 @@
 #!/bin/sh
-# Two-field (700+900) arm: the 500+900 subset of the 80-residue design, lambda 8,
+# Two-field (700+900) arm: the 700+900 subset of the 80-residue design, lambda 8,
 # stringency 1.0 -- paired cell-for-cell with p8st10 on the parent dataset.
-# usage: run_2field.sh <seed> <outname>
+# usage: run_2f79.sh <seed> <outname>
 set -e
 SEED=$1; OUT=$2
 RC=/private/tmp/claude-501/s/085758198646/scratchpad/ringcmd-lambdaopt

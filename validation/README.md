@@ -50,6 +50,8 @@ cannot parse. `ringcmd-clore` is the same thing against the Clore-form build.
 | `run_cons.sh` | λ = 16 / 1.0 topped on p80; λ = 16 / 1.0 on GCN4 | 0–9 |
 | `run_gcn4*.sh` | the GCN4 λ ladder (`g0`, `g4`, `g8`, `g16`, `g32`) | 0–9 |
 | `run_2field*.sh` | the two-field arm — see below | 0–9 |
+| `run_2f57*.sh`, `run_2f79*.sh` | the other two field pairs — see below | 0–9 |
+| `run_2fsweep.sh`, `sweep_*.sh` | λ ∈ {1, 2, 4, 16} at stringency 1.0 on each pair | 0–9 |
 | `run_clore*.sh`, `ablate*.jsh` | the Clore three-Lorentzian form ablation | — |
 | `run_route1.sh`, `run_rest.sh` | the Bayesian-sampler error-accuracy comparison | — |
 
@@ -91,6 +93,7 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `conv_check.py` | which averaging convention is in force, and what the other one costs |
 | `twofield_analyze.py` | 500+900 only; superseded by `fieldpair_analyze.py`, kept as that run's record |
 | `xfield_test.py` | two-field regularization vs three-field AICc, paired |
+| `lambda2f_analyze.py` | the λ axis at two fields, plus the three-field λ curve for comparison |
 | `degrade.py` | **superseded and retracted** — wrong averaging convention, see its header |
 
 `fieldpair_analyze.py` is the one to use. `xfield_test.py` and `degrade.py` reuse
@@ -211,6 +214,43 @@ lever arm for every selector, but detection does not. AICc and bagging lose
 motions according to whether 900 MHz is present (−55 / −72 / −55 and −52 / −62 /
 −49), while regularization is protected only by the wide arm (−4 / −34 / −32).
 The two selector families are limited by different things.
+
+## The lambda sweep at two fields
+
+Every two-field number above is lambda 8, inherited from the three-field
+operating point. `run_2fsweep.sh` (parameterized over the pair, unlike the fixed
+`run_2field`/`run_2f57`/`run_2f79` drivers, which had already produced published
+numbers) sweeps lambda in {1, 2, 4, 16} at stringency 1.0 on each pair, ten
+seeds; lambda 8 is reused, not refit. Launchers are `sweep_<pfx>_<a>_<b>.sh`,
+one per pair per lambda half, six running concurrently. Scorer:
+`lambda2f_analyze.py`. Each launcher skips a cell whose `fitpars` already
+exists, so a restart is free.
+
+lambda 0 is excluded for the reason `run_grid.sh` gives: this build routes it to
+the `2sf Control` column and leaves `Regularization` degenerate, so it is not a
+comparable point on a lambda axis.
+
+The result is a negative one, and it is the useful kind. The geoRMSE curves are
+nearly flat over lambda 2-16 -- total range 0.012, 0.019 and 0.060 on the three
+pairs -- and lambda 8 is within 1% of the best grid point on all of them, so no
+published number moves. The optimum does not shift downward with less data as
+expected: it is lambda 2, 4 and 16 on the three pairs, tracking nothing, and on
+700+900 the curve still decreases at the grid edge, so that pair's optimum is
+not bracketed and lambda 16 must not be reported as its optimum.
+
+What lambda does control is the precision/recall trade, which moves 15x across
+the same grid (spurious motions 88 -> 6 on 500+900) while accuracy moves under
+2%. Per parameter, tau_f improves as lambda falls and S2s improves as lambda
+rises, with both effects significant and opposite in sign, so they cancel in the
+geometric mean -- a scalar accuracy summary is close to blind to lambda by
+construction. lambda 8 is the F1 optimum on 500+900 and lambda 4 on the other
+two, which is consistent with the operating point having been chosen on F1 and
+precision rather than on accuracy.
+
+Note for anyone re-deriving the operating point: at three fields, stringency
+1.0, seeds 0-4, the geoRMSE optimum is lambda 4 (0.748) and not lambda 8
+(0.761). lambda 8 is an F1-selected point throughout, not an accuracy-selected
+one.
 
 Having `f2ref` is what makes the comparison honest: without a two-field AICc
 baseline the only available denominator is a three-field conventional run, which
