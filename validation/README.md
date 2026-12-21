@@ -294,13 +294,15 @@ is that seeds and residues are interchangeable. The spread of the per-seed
 paired geo ratio scales as one over the square root of the residue count with a
 flat constant -- SD × √n is 0.944, 0.939, 0.932 and 0.912 at 20, 40, 60 and 80
 residues -- so no irreducible per-seed term is detectable and only the product,
-the residue-draw count, matters. Five seeds is adequate because the planned
-residue counts carry it, not because method effects are large, which is the
-reason the plan originally gave.
+the residue-draw count, matters. Seed counts follow from that rather than from the
+size of the method effect, which is the reason the plan originally gave: Arm A
+stands at five seeds on 150 residues per τM, and Arm B takes seven, reaching
+5,600 residue-draws pooled.
 
 What that costs per axis: the stringency move of 0.065 is resolved by roughly
 800 residue-draws, which every planned cell has. λ = 0 against λ = 16 (0.034)
-needs about 2,900 and λ = 8 against λ = 16 (0.024) about 5,600. λ = 16 against
+needs about 2,900 and λ = 8 against λ = 16 (0.024) about 5,600. Arm B at seven seeds meets the
+second almost exactly, landing λ = 8 against λ = 16 at 1.99 σ. λ = 16 against
 λ = 32 is 0.006 and is unresolvable at any affordable size -- report it as a
 tie rather than ordering it.
 

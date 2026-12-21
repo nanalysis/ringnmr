@@ -8,8 +8,10 @@ fixes) and a genuine per-seed part (which only more seeds fixes).
 The headline result is that there is no detectable per-seed part: SD x sqrt(n)
 is flat at ~0.92 from 20 to 80 residues, so seeds and residues buy precision
 interchangeably and only their product -- the residue-draw count -- matters.
-That is what justifies five seeds in the larger design; the size of the method
-effect, the reason the plan originally gave, is not the relevant quantity.
+That is what sizes the larger design; the size of the method effect, the reason
+the plan originally gave, is not the relevant quantity. Arm A stands at five
+seeds on 150 residues per tau_M; Arm B takes seven, which is what its lambda
+row needs to separate lambda 8 from lambda 16 at two standard errors.
 
 Run with the npmatplot interpreter, which is the only one carrying matplotlib:
   /opt/homebrew/Caskroom/miniforge/base/envs/npmatplot/bin/python3 design_power.py
@@ -134,7 +136,6 @@ for lab, r_, s_ in [("current 80-residue, as published", 80, 10),
                     ("Arm A within one tau_M, 75 as first planned", 75, 5),
                     ("Arm A within one tau_M, 150 as now set", 150, 5),
                     ("Arm A pooled over tau_M", 600, 5),
-                    ("Arm B within one tau_M", 200, 5),
-                    ("Arm B pooled over tau_M", 800, 5),
-                    ("Arm B pooled, 7 seeds", 800, 7)]:
+                    ("Arm B within one tau_M", 200, 7),
+                    ("Arm B pooled over tau_M", 800, 7)]:
     print(f"{lab:44}{r_:>9}{s_:>7}{r_*s_:>8,}{K/math.sqrt(r_)/math.sqrt(s_):>8.4f}")
