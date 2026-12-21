@@ -83,6 +83,7 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `lambda_full.py`, `lambda_paired.py`, `lambda_tables.py` | the λ ladder on the 80-residue design |
 | `lambda_rom.py` | the λ ladder in ratio-of-means — the table as the write-up prints it |
 | `lam_detect.py` | detection across all eight λ, and which arms lie on the frontier |
+| `design_power.py` | paired SE of the geo ratio and of detection F1; how many seeds and residues the larger design needs |
 | `compare_clore2.py` | product form vs Clore three-Lorentzian, same λ |
 | `compare_route1.py` | the Bayesian-sampler route comparison |
 | `errcheck_final.py`, `boot_ci.py`, `boot_det.py` | reported error vs across-seed SD; bootstrap CIs |
@@ -285,6 +286,28 @@ Monotonicity breaks on the narrowest pair: 700+900 bottoms out at stringency 0.2
 (0.789) and rises again at 0.1 (0.804). The gain from loosening tracks the lever
 arm, -0.065, -0.037 and -0.020 from stringency 1.0 to each pair's best as the
 spread narrows.
+
+## Seeds against residues
+
+`design_power.py` settles how the larger design should be sized, and the answer
+is that seeds and residues are interchangeable. The spread of the per-seed
+paired geo ratio scales as one over the square root of the residue count with a
+flat constant -- SD × √n is 0.944, 0.939, 0.932 and 0.912 at 20, 40, 60 and 80
+residues -- so no irreducible per-seed term is detectable and only the product,
+the residue-draw count, matters. Five seeds is adequate because the planned
+residue counts carry it, not because method effects are large, which is the
+reason the plan originally gave.
+
+What that costs per axis: the stringency move of 0.065 is resolved by roughly
+800 residue-draws, which every planned cell has. λ = 0 against λ = 16 (0.034)
+needs about 2,900 and λ = 8 against λ = 16 (0.024) about 5,600. λ = 16 against
+λ = 32 is 0.006 and is unresolvable at any affordable size -- report it as a
+tie rather than ordering it.
+
+The same script shows the detection F1 ordering is not significant: λ = 8 beats
+λ = 16 by 0.0083 ± 0.0049 and AICc by 0.0055 ± 0.0048 across ten seeds, needing
+14 and 31 seeds to separate. The write-up quotes the ordering, so it has to
+quote the uncertainty with it.
 
 `absolute.py` carries the result worth citing, and exists because the geoRMSE
 column in `str2f_analyze.py` CANNOT be read across designs -- each pair's ratio is
