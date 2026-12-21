@@ -1,3 +1,10 @@
+"""GCN4 lambda sweep: RMSE ratio to AICc by region, and detection across lambda.
+
+NOTE: the ratios here are the 'pooled' aggregation -- sqrt(nanmean(...)) over
+seeds AND residues. The write-up's GCN4 tables are ratio-of-means and no longer
+match this output. Use gcn4_rom.py for the tables as published; it keeps a pooled
+column that reproduces this script. See pooled_check.py for all three.
+"""
 import sys, csv, math
 sys.path.insert(0, "/Users/brucejohnson/Development/nanalysis/sandbox/mffit")
 sys.argv = [sys.argv[0]]
