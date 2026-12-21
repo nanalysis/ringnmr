@@ -297,8 +297,8 @@ only: 500+700 reaches 0.773 and 700+900 only 0.907.
 
 | name | definition | used by |
 | --- | --- | --- |
-| pooled | `sqrt(nanmean over seeds AND residues)`, then ratio | `str_analyze.py`, `surface.py` |
-| rom | mean over seeds of per-seed RMSE, then ratio | **the published convention** -- `fieldpair_analyze.py`, `lambda2f_analyze.py`, `str2f_analyze.py` |
+| pooled | `sqrt(nanmean over seeds AND residues)`, then ratio | `str_analyze.py`, `surface.py`, `gcn4_sweep.py`, `gcn4_region.py` |
+| rom | mean over seeds of per-seed RMSE, then ratio | **the published convention** -- `fieldpair_analyze.py`, `lambda2f_analyze.py`, `str2f_analyze.py`, `lambda_rom.py` |
 | decomp | `bias^2 + mean within-residue variance`, then ratio | `lambda_tables.py`, via `mf_figures.mse_decomp()[2]` |
 
 pooled runs a uniform ~0.025 above rom on the 80-residue stringency axis, ~0.020
@@ -306,9 +306,18 @@ above on the lambda axis, and ~0.000 where arms are near parity; decomp runs
 ~0.010 above pooled. Ordering is preserved under all three, so no conclusion in
 the write-up turned on the choice -- but the write-up had been quoting pooled for
 the stringency axis, rom for the headline and field-pair tables, and decomp for
-the lambda table, including one sentence that mixed pooled with decomp. Converted
-to rom throughout. `conv_check.py` covers rom against mean-of-per-seed-ratios, a
-separate and much smaller difference.
+the lambda table, including one sentence that mixed pooled with decomp.
+
+The 80-residue tables are now rom throughout, the lambda table included.
+`lambda_rom.py` reproduces that table, and prints a decomp column beside it that
+must keep reproducing `lambda_tables.py` -- which still prints decomp, and so no
+longer matches the document. Two GCN4 tables are deliberately still pooled: the
+lambda sweep from `gcn4_sweep.py` and the region breakdown from
+`gcn4_region.py`. They share five cells, so converting either alone would put
+them in contradiction with each other. The one sentence that sets an 80-residue
+lambda curve beside the GCN4 one now says which convention each side is on.
+`conv_check.py` covers rom against mean-of-per-seed-ratios, a separate and much
+smaller difference.
 
 Run `pooled_check.py` before quoting any geoRMSE figure whose provenance is not
 obvious from the script that produced it.

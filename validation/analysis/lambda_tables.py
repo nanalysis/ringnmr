@@ -1,5 +1,11 @@
 import sys; sys.path.insert(0, "/Users/brucejohnson/Development/nanalysis/sandbox/mffit")
-"""Ratio table and lambda table, scored on the live strata, truth from trial_truth.csv."""
+"""Ratio table and lambda table, scored on the live strata, truth from trial_truth.csv.
+
+NOTE: the ratios here are the 'decomp' aggregation (mf_figures.mse_decomp()[2]).
+The write-up's lambda table is ratio-of-means and no longer matches this output --
+it runs ~0.035 below these. Use lambda_rom.py for the table as published; it keeps
+a decomp column that reproduces this script. See pooled_check.py for all three.
+"""
 import sys, numpy as np
 sys.argv = [sys.argv[0]]
 import mf_figures as M
