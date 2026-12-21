@@ -54,7 +54,8 @@ cannot parse. `ringcmd-clore` is the same thing against the Clore-form build.
 | `run_2fsweep.sh`, `sweep_*.sh` | λ ∈ {1, 2, 4, 16} at stringency 1.0 on each pair | 0–9 |
 | `run_clore*.sh`, `ablate*.jsh` | the Clore three-Lorentzian form ablation | — |
 | `run_route1.sh`, `run_rest.sh` | the Bayesian-sampler error-accuracy comparison | — |
-| `run_ladder*.sh` | the Arm B both-live ladder, λ 8 and 16 at stringency 1.0 | 0–6 |
+| `run_ladder.sh`, `run_ladder_all.sh` | the Arm B both-live ladder on this machine, serial | 0–6 |
+| `run_ladder_cluster.sh` | the same ladder, portable: `check` / `gen` / `list` / `fit [JOBS]` / `cell` | 0–6 |
 
 The λ = 8 row of the surface comes from `run_str_all.sh` rather than being re-run,
 which is why `surface.py` maps λ = 8 to the `p8st*` output tags and every other λ to
@@ -306,7 +307,13 @@ before the design it was built to explain; the 0.90 rung was added for that and
 realizes 72%, bracketing GCN4 from above.
 
 Each rung is fitted at λ 8 and λ 16 (stringency 1.0) against AICc and bagging
-on the same data -- 5 × 7 × 4 = 140 cells. `run_ladder_all.sh` drives them
+on the same data -- 5 × 7 × 4 = 140 cells. `run_ladder_cluster.sh` is the
+portable driver: set `MFFIT`, `RINGDIST`, `PY` and `JAVA` at its top, then
+`check`, `gen`, and either `fit [JOBS]` or `list` piped into a scheduler array
+calling `cell <rung> <seed> <arm>`. Its `verify` step re-measures the both-live
+fractions and refuses to proceed on a mismatch, which is the guard against a
+different numpy RNG regenerating rungs that are not the ones described here --
+copying `sim_ladder` across (11 MB) avoids the question entirely. `run_ladder_all.sh` drives them
 serially and is resumable: one ringcmd fit already runs at about 870% CPU, so
 concurrent JVMs only contend, and a cell whose fitpars exist is skipped.
 
