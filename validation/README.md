@@ -256,6 +256,63 @@ Having `f2ref` is what makes the comparison honest: without a two-field AICc
 baseline the only available denominator is a three-field conventional run, which
 confounds selector with field count.
 
+## The stringency axis at two fields
+
+`sweepstr_f*_*.sh` drive `run_2fsweep.sh` over stringency {0.1, 0.25, 0.5, 2.0} at
+lambda 8 on each pair, ten seeds -- 120 fits. Stringency 1.0 was already on disk
+from the field-pair study and is reused, not refit, giving 150 cells in all. The
+grid matches the three-field axis cell for cell (`run_str_all.sh` laid down
+0.25/0.5/1.0/2.0 and `run_conf.sh` added 0.1, all at lambda 8 and ten seeds), so
+unlike the lambda curve -- where the three-field surface was mapped at five seeds
+-- every cell here is comparable to a three-field cell at the same seed count.
+`str2f_analyze.py` scores it. No new driver was needed: `run_2fsweep.sh` already
+took stringency as an argument.
+
+Stringency moves accuracy three to four times as far as lambda does: the geoRMSE
+range across the axis is 0.071, 0.051 and 0.026 by pair against lambda's 0.012,
+0.019 and 0.060. The published stringency 1.0 is dominated on accuracy, detection
+and F1 together by every looser setting on all three pairs, exactly as at three
+fields -- so the GCN4 cross-design evidence is the only thing holding that choice,
+and there is no two-field GCN4 arm.
+
+Monotonicity breaks on the narrowest pair: 700+900 bottoms out at stringency 0.25
+(0.789) and rises again at 0.1 (0.804). The gain from loosening tracks the lever
+arm, -0.065, -0.037 and -0.020 from stringency 1.0 to each pair's best as the
+spread narrows.
+
+`absolute.py` carries the result worth citing, and exists because the geoRMSE
+column in `str2f_analyze.py` CANNOT be read across designs -- each pair's ratio is
+against its own weaker AICc arm. On absolute RMSE referred to one fixed
+denominator, 500+900 at stringency 0.1 reaches 0.669 of the three-field AICc arm
+with 643 of 740 motions found and 74 spurious, against three fields at the same
+gate on 0.658 and 644/72. Two fields with a loose gate therefore land within 0.011
+of three fields with a loose gate, on accuracy and detection alike and with no
+specificity cost, and beat three fields at stringency 1.0 outright (0.727, 581
+found). The gate setting is worth more than the third field -- on the 1.80x pair
+only: 500+700 reaches 0.773 and 700+900 only 0.907.
+
+## Three RMSE aggregations, and which one to quote
+
+`pooled_check.py` prints all three side by side. They are not interchangeable:
+
+| name | definition | used by |
+| --- | --- | --- |
+| pooled | `sqrt(nanmean over seeds AND residues)`, then ratio | `str_analyze.py`, `surface.py` |
+| rom | mean over seeds of per-seed RMSE, then ratio | **the published convention** -- `fieldpair_analyze.py`, `lambda2f_analyze.py`, `str2f_analyze.py` |
+| decomp | `bias^2 + mean within-residue variance`, then ratio | `lambda_tables.py`, via `mf_figures.mse_decomp()[2]` |
+
+pooled runs a uniform ~0.025 above rom on the 80-residue stringency axis, ~0.020
+above on the lambda axis, and ~0.000 where arms are near parity; decomp runs
+~0.010 above pooled. Ordering is preserved under all three, so no conclusion in
+the write-up turned on the choice -- but the write-up had been quoting pooled for
+the stringency axis, rom for the headline and field-pair tables, and decomp for
+the lambda table, including one sentence that mixed pooled with decomp. Converted
+to rom throughout. `conv_check.py` covers rom against mean-of-per-seed-ratios, a
+separate and much smaller difference.
+
+Run `pooled_check.py` before quoting any geoRMSE figure whose provenance is not
+obvious from the script that produced it.
+
 ## Which build these ran against
 
 | Runs | Build |
