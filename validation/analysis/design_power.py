@@ -129,12 +129,12 @@ contrasts(f1, [("lam 8","lam 16"), ("lam 8","AICc"), ("lam 8","lam 4"), ("lam 16
 
 K = 0.92  # measured above: SD(per-seed geo) x sqrt(residues), flat 20 to 80
 print(f"\n\nProjected paired SE, K = {K} / sqrt(residues) / sqrt(seeds):\n")
-print(f"{'design':40}{'res/seed':>9}{'seeds':>7}{'draws':>8}{'SE':>8}")
+print(f"{'design':44}{'res/seed':>9}{'seeds':>7}{'draws':>8}{'SE':>8}")
 for lab, r_, s_ in [("current 80-residue, as published", 80, 10),
-                    ("Arm A pooled over tau_M", 300, 5),
-                    ("Arm A within one tau_M", 75, 5),
-                    ("Arm A within one tau_M, 150 residues", 150, 5),
+                    ("Arm A within one tau_M, 75 as first planned", 75, 5),
+                    ("Arm A within one tau_M, 150 as now set", 150, 5),
+                    ("Arm A pooled over tau_M", 600, 5),
+                    ("Arm B within one tau_M", 200, 5),
                     ("Arm B pooled over tau_M", 800, 5),
-                    ("Arm B pooled, 7 seeds", 800, 7),
-                    ("Arm B within one tau_M", 200, 5)]:
-    print(f"{lab:40}{r_:>9}{s_:>7}{r_*s_:>8,}{K/math.sqrt(r_)/math.sqrt(s_):>8.4f}")
+                    ("Arm B pooled, 7 seeds", 800, 7)]:
+    print(f"{lab:44}{r_:>9}{s_:>7}{r_*s_:>8,}{K/math.sqrt(r_)/math.sqrt(s_):>8.4f}")
