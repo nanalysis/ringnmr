@@ -11,6 +11,11 @@ reproducing lambda_tables.py cell for cell.  That is the check that the arm
 directories, live strata and tau_f units still line up, and it is what makes the
 rom column beside it trustworthy.
 
+This also prints the "at lambda = 16" per-parameter table, which is the lambda = 16
+column of the same sweep carrying absolute RMSEs, and which therefore had to be
+converted with it; its decomp column reproduces what the write-up carried before
+(0.955 / 0.703 / 0.838 / 0.674, plateau 0.867 and 1.07).
+
 Orderings agree under both: lambda = 0 is the best geometric mean either way,
 S2s still bottoms at lambda = 32 and tau_f still degrades monotonically.  The one
 thing the conversion changes is tau_s, where lambda = 2 and lambda = 4 land
@@ -90,6 +95,39 @@ for name, tab in (("rom -- the table the write-up prints", rom),
               + f"     lam {LAMS[int(np.argmin(v))]}")
     print(f"{'geo':10}" + "".join(f"{x:>8.3f}" for x in g)
           + f"     lam {LAMS[int(np.argmin(g))]}")
+
+# ---- the "at lambda = 16" per-parameter table, same sweep, same convention.
+# ---- The write-up carries this beside the lambda table; it is the lambda = 16
+# ---- column with absolute RMSEs, so it has to move with it.
+REG16 = ("pars115", "Regularization")
+UNIT  = {"tau_s": ("ns", 1.0), "tau_f": ("ps", 1.0), "ss2": ("", 1.0), "sf2": ("", 1.0)}
+ROWS16 = [("tau_s, live-slow", "tau_s"), ("tau_f, live-fast", "tau_f"),
+          ("S2s, live-slow",   "ss2"),   ("S2f, live-fast",   "sf2")]
+
+for cname, fn in (("rom", "rom"), ("decomp", "decomp")):
+    print(f"\n=== at lambda = 16, per parameter -- {cname} ===")
+    print(f"{'row':24}{'Reg':>12}{'AICc':>12}{'ratio':>9}")
+
+    def score(a, m, tv, which=cname):
+        if which == "rom":
+            return float(np.mean(np.sqrt(np.nanmean((a[:, m] - tv) ** 2, axis=1))))
+        f = (a[:, m]).T
+        return math.sqrt(M.mse_decomp(f, tv, np.ones(f.shape[0], bool))[2])
+
+    for lab, par in ROWS16:
+        m  = STRAT[par]
+        tv = np.array([T[k][par] for k in res])[m]
+        a  = score(load(*REG16, par), m, tv)
+        b  = score(load(*AICC, par),  m, tv)
+        unit = UNIT[par][0]
+        fmt = (lambda v: f"{v:.4g} {unit}") if unit else (lambda v: f"{v:.4f}")
+        print(f"{lab:24}{fmt(a):>12}{fmt(b):>12}{a / b:>9.3f}")
+    # plateau = S2s * S2f; complex = live-slow, simple = the rest
+    for sub, m in (("complex", STRAT["tau_s"]), ("simple", ~STRAT["tau_s"])):
+        tv = np.array([T[k]["ss2"] * T[k]["sf2"] for k in res])[m]
+        a = score(load(*REG16, "ss2") * load(*REG16, "sf2"), m, tv)
+        b = score(load(*AICC, "ss2")  * load(*AICC, "sf2"),  m, tv)
+        print(f"{'plateau, ' + sub + f' (n={int(m.sum())})':24}{a:>12.5f}{b:>12.5f}{a / b:>9.3f}")
 
 print("\ntau_s near-tie, 4 dp (why lambda 2 and lambda 4 both print 0.933):")
 v = rom["tau_s"]

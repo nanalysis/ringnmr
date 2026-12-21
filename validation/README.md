@@ -314,8 +314,12 @@ the write-up turned on the choice -- but the write-up had been quoting pooled fo
 the stringency axis, rom for the headline and field-pair tables, and decomp for
 the lambda table, including one sentence that mixed pooled with decomp.
 
-Every table in the document is now rom. `lambda_rom.py` reproduces the
-80-residue lambda table and `gcn4_rom.py` the two GCN4 tables. Each prints the
+Every table identified as carrying this sweep's ratios is now rom.
+`lambda_rom.py` reproduces the 80-residue lambda table and the "at lambda = 16"
+per-parameter table beside it -- that one is the lambda = 16 column of the same
+sweep carrying absolute RMSEs, so it had to move with the table and was missed on
+the first pass, leaving the two contradicting each other for one commit.
+`gcn4_rom.py` reproduces the two GCN4 tables. Each prints the
 old aggregation in a column beside the new one, and those columns must keep
 reproducing `lambda_tables.py`, `gcn4_sweep.py` and `gcn4_region.py` cell for
 cell -- that is the check that the arm dirs, live strata, region masks and tau_f
@@ -332,6 +336,16 @@ folded region and 7.982 -> 7.500 across all 49. Neither carries an argument;
 both are there to show the unpenalized fit is unusable off the disordered
 region. `conv_check.py` covers rom against mean-of-per-seed-ratios, a separate
 and much smaller difference.
+
+One table is not accounted for. The second "at lambda = 16" table, the one
+carrying Bagging and scatter columns with t-statistics -- Reg/AICc of tau_f
+0.691, S2f 0.656, tau_s 0.956, S2s 0.829 -- reproduces under none of the three
+aggregations from any arm directory checked, and `pL16S10`, the lambda 16 /
+stringency 1.0 cell it most resembles, gives a Bagging column nothing like it
+(1.201, 2.371, 1.240, 5.824 against the table's 1.036, 1.016, 1.008, 0.874).
+Its provenance could not be established from the scorers here, so it was left
+as it stands rather than converted on a guess. Identify its arm before quoting
+it, and do not assume it is on the same convention as the tables around it.
 
 Run `pooled_check.py` before quoting any geoRMSE figure whose provenance is not
 obvious from the script that produced it.
