@@ -22,6 +22,7 @@ import org.comdnmr.modelfree.RelaxFit.DiffusionType;
 import org.comdnmr.modelfree.models.*;
 import org.comdnmr.util.CoMDOptions;
 import org.comdnmr.util.CoMDPreferences;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.Assert;
 import org.nmrfx.chemistry.Atom;
@@ -39,6 +40,16 @@ public class DRefineTest {
 //            Math.toRadians(68.64), Math.toRadians(77.42)};
     private final double[] fields = {400.0e6, 500e6, 600e6, 700e6, 800.0e6};
 
+    @Before
+    public void clearActiveMolecule() {
+        var mol = MoleculeFactory.getActive();
+        if (mol != null) {
+            mol.relaxationSetMap().clear();
+            for (Atom atom : mol.getAtomArray()) {
+                atom.getRelaxationData().clear();
+            }
+        }
+    }
     private Map<String, MolDataValues> loadVectors(String vectorFileName) throws IOException {
         File file = new File(vectorFileName);
         Path path = file.toPath();
@@ -300,7 +311,7 @@ public class DRefineTest {
             double[] crlb = relaxFit.calcCRLB(molDataValues, model);
             dumpCRLB(crlb, "crlb with start");
             relaxFit.setUseLambda(true);
-            double lambdaScale = 0.125;
+            double lambdaScale = 8.0;
             relaxFit.setLambdas(lambdaScale);
             model.updateCRLB(crlb);
 
