@@ -79,7 +79,10 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `spurious.py` | how much J a spurious channel carries |
 | `bag_analyze.py`, `vs_bagging.py` | the bagging comparator |
 | `gcn4_analyze.py`, `gcn4_sweep.py`, `gcn4_lam0.py`, `gcn4_region.py` | the GCN4 arm |
+| `gcn4_rom.py` | both GCN4 tables in ratio-of-means — the tables as the write-up prints them |
 | `lambda_full.py`, `lambda_paired.py`, `lambda_tables.py` | the λ ladder on the 80-residue design |
+| `lambda_rom.py` | the λ ladder in ratio-of-means — the table as the write-up prints it |
+| `lam_detect.py` | detection across all eight λ, and which arms lie on the frontier |
 | `compare_clore2.py` | product form vs Clore three-Lorentzian, same λ |
 | `compare_route1.py` | the Bayesian-sampler route comparison |
 | `errcheck_final.py`, `boot_ci.py`, `boot_det.py` | reported error vs across-seed SD; bootstrap CIs |
@@ -91,9 +94,12 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `figs12.py` | figure 1 and 2 regeneration |
 | `fieldpair_analyze.py` | all three field configurations, degradation, and the lever arm |
 | `conv_check.py` | which averaging convention is in force, and what the other one costs |
+| `pooled_check.py` | all three RMSE aggregations side by side — run before quoting a geoRMSE |
 | `twofield_analyze.py` | 500+900 only; superseded by `fieldpair_analyze.py`, kept as that run's record |
 | `xfield_test.py` | two-field regularization vs three-field AICc, paired |
+| `absolute.py` | absolute RMSE across designs, referred to one fixed denominator |
 | `lambda2f_analyze.py` | the λ axis at two fields, plus the three-field λ curve for comparison |
+| `str2f_analyze.py` | the stringency axis at two fields |
 | `degrade.py` | **superseded and retracted** — wrong averaging convention, see its header |
 
 `fieldpair_analyze.py` is the one to use. `xfield_test.py` and `degrade.py` reuse
