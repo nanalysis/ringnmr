@@ -54,6 +54,7 @@ cannot parse. `ringcmd-clore` is the same thing against the Clore-form build.
 | `run_2fsweep.sh`, `sweep_*.sh` | λ ∈ {1, 2, 4, 16} at stringency 1.0 on each pair | 0–9 |
 | `run_clore*.sh`, `ablate*.jsh` | the Clore three-Lorentzian form ablation | — |
 | `run_route1.sh`, `run_rest.sh` | the Bayesian-sampler error-accuracy comparison | — |
+| `run_ladder*.sh` | the Arm B both-live ladder, λ 8 and 16 at stringency 1.0 | 0–6 |
 
 The λ = 8 row of the surface comes from `run_str_all.sh` rather than being re-run,
 which is why `surface.py` maps λ = 8 to the `p8st*` output tags and every other λ to
@@ -84,6 +85,7 @@ self-contained transcription of `calc()`'s term arithmetic and needs no data.
 | `lambda_rom.py` | the λ ladder in ratio-of-means — the table as the write-up prints it |
 | `lam_detect.py` | detection across all eight λ, and which arms lie on the frontier |
 | `design_power.py` | paired SE of the geo ratio and of detection F1; how many seeds and residues the larger design needs |
+| `ladder_rom.py` | the both-live ladder: whether the λ 8 / λ 16 ordering moves with marginality |
 | `compare_clore2.py` | product form vs Clore three-Lorentzian, same λ |
 | `compare_route1.py` | the Bayesian-sampler route comparison |
 | `errcheck_final.py`, `boot_ci.py`, `boot_det.py` | reported error vs across-seed SD; bootstrap CIs |
@@ -159,6 +161,7 @@ directories, unversioned). The sweeps read two designs:
 | p80, 500+900 | `sim_500_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
 | p80, 500+700 | `sim_500_700_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
 | p80, 700+900 | `sim_700_900_2field/trial_relax_n1_s{0..9}.csv` | 10.0 | 160 = 80 × 2 fields | byte copy of p80's |
+| ladder, 5 rungs | `sim_ladder/bl{15,25,50,75,90}/trial_relax_n1_s{0..6}.csv` | 8.0 | 600 = 200 × 3 fields | one `trial_truth.csv` per rung, 21 Dec 2026 |
 
 Only the `n1` relax files are ever read. The `n2` files beside them carry exactly
 twice the error bars on an independent noise draw and no sweep has ever touched
@@ -286,6 +289,26 @@ Monotonicity breaks on the narrowest pair: 700+900 bottoms out at stringency 0.2
 (0.789) and rises again at 0.1 (0.804). The gain from loosening tracks the lever
 arm, -0.065, -0.037 and -0.020 from stringency 1.0 to each pair's best as the
 spread narrows.
+
+## The both-live ladder
+
+Five datasets generated 21 December at τM 8, 200 residues and seven
+replicates, differing only in `--model-mix`, to test whether the λ optimum
+moves with marginality. The rungs realize **11.5, 16.0, 36.5, 53.0 and 72.0%**
+both-live -- not the 15/25/50/75/90% their model-6 weights imply, because a
+residue drawn as model 6 counts as both-live only when both modes clear
+`TAU_MIN_PS` and `WEIGHT_MIN`. Quote the realized percentages.
+
+That matters twice. The bottom rung's 11.5% is almost exactly the 80-residue
+design's 11%, so the ladder is anchored to the existing result. The 0.75 rung
+reaches only 53%, short of GCN4's 61%, so the ladder as first specified stopped
+before the design it was built to explain; the 0.90 rung was added for that and
+realizes 72%, bracketing GCN4 from above.
+
+Each rung is fitted at λ 8 and λ 16 (stringency 1.0) against AICc and bagging
+on the same data -- 5 × 7 × 4 = 140 cells. `run_ladder_all.sh` drives them
+serially and is resumable: one ringcmd fit already runs at about 870% CPU, so
+concurrent JVMs only contend, and a cell whose fitpars exist is skipped.
 
 ## Seeds against residues
 
