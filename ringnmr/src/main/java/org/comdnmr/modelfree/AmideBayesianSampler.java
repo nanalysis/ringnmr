@@ -18,7 +18,6 @@ import org.apache.commons.rng.sampling.distribution.DirichletSampler;
  */
 public class AmideBayesianSampler extends WeightSampler<R1R2NOEDataValue> {
 
-    private static final double ALPHA = 1.0;
     private static final int N_FREQ_CLASSES = 3;
 
     private final DirichletSampler[] dirichlets;
@@ -38,9 +37,32 @@ public class AmideBayesianSampler extends WeightSampler<R1R2NOEDataValue> {
     private AmideBayesianSampler(MolDataValues<R1R2NOEDataValue> data, boolean seed) {
         super(data, seed);
         dirichlets = new DirichletSampler[N_FREQ_CLASSES];
+        double alpha = matchedAlpha(getNFields());
         for (int i = 0; i < N_FREQ_CLASSES; i++) {
-            dirichlets[i] = DirichletSampler.symmetric(rng, getNFields(), ALPHA);
+            dirichlets[i] = DirichletSampler.symmetric(rng, getNFields(), alpha);
         }
+    }
+
+
+    /**
+     * Returns the Dirichlet concentration that makes this sampler's weight
+     * covariance match that of the multinomial field-selection bootstrap in
+     * {@link AmideNonparametricSampler}.
+     *
+     * <p>For a symmetric Dirichlet of dimension {@code n} scaled to unit mean, the
+     * weight covariance is {@code (n / (n*alpha + 1)) * (delta_jm - 1/n)}; multinomial
+     * counts give {@code (delta_jm - 1/n)}. The infinitesimal-jackknife variance in
+     * {@link FitSpec#computeStatistics(double[][], double[][])} is <em>quadratic</em>
+     * in that covariance, so {@code alpha = 1} understates the error by
+     * {@code (n*alpha + 1) / n} - a factor of 4/3 at the usual three fields.
+     * {@code alpha = (n - 1)/n} drives that factor to unity.
+     *
+     * @param nFields the Dirichlet dimension, i.e. the number of static fields
+     * @return the matching concentration parameter
+     */
+    static double matchedAlpha(int nFields) {
+        // A one-dimensional Dirichlet is a constant, so the concentration is moot.
+        return nFields < 2 ? 1.0 : (nFields - 1.0) / nFields;
     }
 
     /**

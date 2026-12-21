@@ -151,34 +151,54 @@ public class MFModelIso1sf extends MFModelIso2f {
     }
 
     @Override
-    public boolean checkParConstraints() {
-        return tauF < tauM && tauS < tauM;
+    /** Smooth constraint penalties: tau ceilings and the fast/slow ordering.
+     *  Each violation is expressed as a fraction of the tau range, so the three
+     *  terms are commensurate and one constant scales all of them. */
+    public double constraintPenalty() {
+        double range = 0.5 * tauM;
+        if (!(range > 0.0)) {
+            return 0.0;
+        }
+        double p = 0.0;
+
+        // ceilings: an internal motion must stay well inside the tumbling time
+        p += sq(Math.max(0.0, tauF - range) / range);
+        p += sq(Math.max(0.0, tauS - range) / range);
+
+        // ordering: only meaningful when both modes actually carry amplitude
+        double ampF = 1.0 - sf2 ;
+        double ampS = 1.0 - ss2;
+        if (ampF > 1.0e-6 && ampS > 1.0e-6) {
+            p += sq(Math.max(0.0, tauF - tauS) / range);
+        }
+        double CONSTRAINT_WEIGHT = 5000.0;
+        return CONSTRAINT_WEIGHT * p;
     }
 
     @Override
     public double[] getStart() {
         if (includeEx) {
-            return getParValues(targetTau, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0, 2.0);
+            return getParValues(targetTau, slowLimit() / 2.0, 0.5, targetTau / 4.0, 2.0);
         } else {
-            return getParValues(targetTau, SLOW_LIMIT / 2.0, 0.5, targetTau / 4.0);
+            return getParValues(targetTau, slowLimit() / 2.0, 0.5, targetTau / 4.0);
         }
     }
 
     @Override
     public double[] getLower() {
         if (includeEx) {
-            return getParValues(tauLower(), 0.001, 0.0, SLOW_LIMIT, 0.0);
+            return getParValues(tauLower(), 0.001, 0.0, slowLimit(), 0.0);
         } else {
-            return getParValues(tauLower(), 0.001, 0.0, SLOW_LIMIT);
+            return getParValues(tauLower(), 0.001, 0.0, slowLimit());
         }
     }
 
     @Override
     public double[] getUpper() {
         if (includeEx) {
-            return getParValues(tauUpper(), SLOW_LIMIT, 1.0, targetTau / 2.0, 100.0);
+            return getParValues(tauUpper(), slowLimit(), 1.0, targetTau / 2.0, 100.0);
         } else {
-            return getParValues(tauUpper(), SLOW_LIMIT, 1.0, targetTau / 2.0);
+            return getParValues(tauUpper(), slowLimit(), 1.0, targetTau / 2.0);
 
         }
     }

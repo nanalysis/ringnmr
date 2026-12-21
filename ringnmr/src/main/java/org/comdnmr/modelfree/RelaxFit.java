@@ -8,12 +8,13 @@ import org.apache.commons.math3.geometry.euclidean.threed.RotationConvention;
 import org.apache.commons.math3.geometry.euclidean.threed.RotationOrder;
 import org.apache.commons.math3.linear.Array2DRowRealMatrix;
 import org.apache.commons.math3.optim.PointValuePair;
-import org.apache.commons.math3.optim.nonlinear.scalar.noderiv.CMAESOptimizer;
-
+import org.checkerframework.checker.units.qual.C;
 import org.comdnmr.data.Fitter;
 import static org.comdnmr.modelfree.RelaxFit.DiffusionType.ANISOTROPIC;
 import static org.comdnmr.modelfree.RelaxFit.DiffusionType.OBLATE;
 import static org.comdnmr.modelfree.RelaxFit.DiffusionType.PROLATE;
+import static org.comdnmr.modelfree.models.MFModelIso2sf.TAU_PRIME;
+
 import org.comdnmr.modelfree.models.MFModel;
 import org.comdnmr.modelfree.models.MFModelAniso;
 import org.comdnmr.modelfree.models.MFModelAniso1;
@@ -97,6 +98,38 @@ public class RelaxFit {
 
     public boolean getLogJMode() {
         return logJMode;
+    }
+
+    private FitSpec.ComplexityMode complexityMode = FitSpec.ComplexityMode.TERMS;
+
+    public void setComplexityMode(FitSpec.ComplexityMode mode) {
+        this.complexityMode = mode;
+    }
+
+    /**
+     * Distribute one lambda scale across the four complexity slots.  The two
+     * modes need different scalings: TERM complexities are dimensionless shares
+     * of J and share a single scale, while PARAMETER complexities mix an order
+     * parameter against a tau in ns and need the TAU_PRIME factors to be
+     * commensurate.
+     */
+    public void setLambdas(double lambdaScale) {
+        if (complexityMode == FitSpec.ComplexityMode.TERMS
+                || complexityMode == FitSpec.ComplexityMode.HYBRID) {
+            setLambdaS2F(lambdaScale);    // fast term
+            setLambdaS2S(lambdaScale);    // slow term
+            setLambdaTauF(0.0);           // cross term (try 0.0 first)
+            // HYBRID only: pin on tau_f + tau_s.  Scaled by lambdaScale so that
+            // lambda = 0 still reproduces the other modes exactly -- that
+            // identity is the cross-mode correctness check.
+            setLambdaTauS(complexityMode == FitSpec.ComplexityMode.HYBRID
+                    ? MFModelIso2sf.PIN_FRACTION * lambdaScale : 0.0);
+        } else {
+            setLambdaS2F(0.0);
+            setLambdaTauF(2.0 * Math.log(10.0) * TAU_PRIME * lambdaScale);
+            setLambdaS2S(2.0 * lambdaScale);
+            setLambdaTauS(2.0 * Math.log(10.0) * TAU_PRIME * lambdaScale);
+        }
     }
 
     public double getLambdaS2F() {
@@ -392,6 +425,18 @@ public class RelaxFit {
     public double[][] getRotationMatrix(Rotation rot) {
         return new Array2DRowRealMatrix(rot.getMatrix()).transpose().getData();
     }
+    public double[] calcCRLB(MolDataValues molData, MFModelIso2sf testModel) {
+        double[] start = testModel.getStart();
+        return calcCRLB(molData, testModel, start);
+    }
+
+    public double[] calcCRLB(MolDataValues molData, MFModelIso2sf testModel, double[] start) {
+        double[][] jValues = molData.getJValues();
+        double[][][] cov = molData.getCovariance();
+        CRLBCalc crlbCalc = new CRLBCalc();
+        testModel.pars(start);
+        return crlbCalc.cramerRao(testModel, jValues[0], cov, testModel.fitTau());
+    }
 
     double[] calcDeltaSqJ(MolDataValues molData, double[] resPars, MFModel testModel, boolean report) {
         double sumSq = 0.0;
@@ -484,6 +529,7 @@ public class RelaxFit {
         double sumComplexityS2S = 0.0;
         double sumComplexityTauF = 0.0;
         double sumComplexityTauS = 0.0;
+        double penalty = 0.0;
         for (MolDataValues molData : molDataValues.values()) {
             MFModel testModel = molData.getTestModel();
             double[] resPars;
@@ -508,9 +554,7 @@ public class RelaxFit {
             }
             n += (int) Math.round(resResult[5]);
 
-            if (!testModel.checkParConstraints()) {
-                parsOK = false;
-            }
+            penalty += testModel.constraintPenalty();
         }
         double avgComplexityS2F = sumComplexityS2F / nComplex;
         double avgComplexityS2S = sumComplexityS2S / nComplex;
@@ -518,9 +562,9 @@ public class RelaxFit {
         double avgComplexityTauS = sumComplexityTauS / nComplex;
         Score score;
         if (keepPars) {
-            score = new Score(sumSq, n, pars.length, parsOK, avgComplexityS2F, avgComplexityS2S, avgComplexityTauF, avgComplexityTauS, pars.clone());
+            score = new Score(sumSq, n, pars.length, penalty, avgComplexityS2F, avgComplexityS2S, avgComplexityTauF, avgComplexityTauS, pars.clone());
         } else {
-            score = new Score(sumSq, n, pars.length, parsOK, avgComplexityS2F, avgComplexityS2S, avgComplexityTauF, avgComplexityTauS);
+            score = new Score(sumSq, n, pars.length, penalty, avgComplexityS2F, avgComplexityS2S, avgComplexityTauF, avgComplexityTauS);
         }
         return score;
     }
@@ -628,11 +672,17 @@ public class RelaxFit {
         return score.value(getLambdaS2F(), getLambdaS2S(), getLambdaTauF(), getLambdaTauS());
     }
 
+    public void reportValue(double[] pars) {
+        var score = score(pars, false);
+        score.reportScore(getLambdaS2F(), getLambdaS2S(), getLambdaTauF(), getLambdaTauS());
+    }
+
     public double valueMultiResidue(double[] pars, double[][] values) {
         double sumSq = 0.0;
         int n = 0;
         boolean parsOK = true;
         int parStart = 1;
+        double penalty = 0.0;
         for (MolDataValues molData : molDataValues.values()) {
             MFModel testModel = molData.getTestModel();
             int nResPars = testModel.getNPars();
@@ -652,15 +702,10 @@ public class RelaxFit {
                 sumSq += delta2;
                 n += 3;
             }
-            if (!testModel.checkParConstraints()) {
-                parsOK = false;
-            }
+            penalty += testModel.constraintPenalty();
         }
-        double rms = n == 0 ? 0.0 : Math.sqrt(sumSq / n);
-        if (!parsOK) {
-            rms += n * 10.0;
-        }
-        return rms;
+
+        return sumSq + penalty;
     }
 
     public double valueDMat(double[] pars, double[][] values) {

@@ -26,12 +26,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.comdnmr.modelfree.models.MFModelIso2sf.TAU_PRIME;
+
 /**
  * @author brucejohnson
  */
 public abstract class MFModelIso extends MFModel {
 
     private static final String[] MODEL_NAMES = {"1", "1f", "1s", "2s", "2sf", "1sf"};
+    protected static final double AMP_EPS = 1.0e-4;     // the cutoff calc() already uses
 
     double sN = 1.0;
     double tauM;
@@ -48,6 +51,28 @@ public abstract class MFModelIso extends MFModel {
             tauM = targetTau;
         }
     }
+
+    /**
+     * Returns the fast/slow channel boundary for this model, in ns.
+     *
+     * <p>Scales with the tumbling time rather than sitting at a fixed 0.15 ns: a
+     * motion is fast or slow relative to tau_M, not in absolute terms, and at
+     * tau_M = 25 ns a fixed boundary leaves the fast box covering a far larger
+     * share of the resolvable range than at 4 ns.
+     *
+     * <p>Every value must agree with the tau_f/tau_s box split used by
+     * {@link MFModelIso2sf} and by {@link MFModelIso1f}/{@link MFModelIso1s};
+     * otherwise normalizeChannels can route a mode into a channel whose bounds
+     * cannot hold it. That is why the bounds call this method rather than
+     * reading a constant.
+     *
+     * @return the boundary in ns
+     */
+    public double slowLimit() {
+        double tau = targetTau > 0.0 ? targetTau : REFERENCE_TAU_M;
+        return SLOW_LIMIT_FRACTION * tau;
+    }
+
 
     public MFModelIso(double targetTau) {
         this(false, targetTau, 0.0, false);
@@ -98,9 +123,86 @@ public abstract class MFModelIso extends MFModel {
     }
 
     public abstract double[] getStart();
+    /** Enforce a canonical labelling: a lone internal mode lives in the fast
+     *  channel, and when both are active tauF < tauS. The likelihood is invariant
+     *  under this swap, so it changes only the labels. */
+    static void canonicalise(MFModelIso2sf model) {
+        double sf2 = model.getSf2();
+        double tauF = model.getTauF();
+        double ss2 = model.getSs2();
+        double tauS = model.getTauS();
+        double tauM = model.getTau();
 
-    protected double[] createStandardPars(double sf2, double tauf, double ss2, double taus) {
+        boolean fastOff = (tauF <= 0.0) || (1.0 - sf2 / model.getSN() <= 1e-6);
+        boolean slowOn  = (tauS >  0.0) && (1.0 - ss2 > 1e-6);
+        if (!slowOn) {
+            tauS = 0.0;
+            ss2 = 1.0;
+        }
+        if (fastOff) {
+            tauF = 0.0;
+            sf2 = 1.0;
+        }
+
+        boolean swap = (fastOff && slowOn)                   // lone mode -> fast
+                || (!fastOff && slowOn && tauF > tauS);      // both on -> order them
         double[] pars;
+        int start;
+        if (model.fitTau) {
+            pars = new double[5];
+            pars[0] = tauM;
+            start = 1;
+        } else {
+            pars = new double[4];
+            start = 0;
+        }
+        if (swap) {
+            pars[start] = ss2;
+            pars[start + 1] = tauS;
+            pars[start + 2] = sf2;
+            pars[start + 3] = tauF;
+        } else {
+            pars[start] = sf2;
+            pars[start + 1] = tauF;
+            pars[start + 2] = ss2;
+            pars[start + 3] = tauS;
+        }
+    }
+
+    static double sq(double x) { return x * x; }
+
+    // MFModelIso — one normalization used by both canonicalizePars and createStandardPars
+
+    /** Order the two channels and clear any channel whose Lorentzian is dead. */
+    protected double[] normalizeChannels(double sf2, double tauF,
+                                                double ss2, double tauS, double sN) {
+        boolean fastHas = (tauF > 0.0) && ((1.0 - sf2 / sN) * ss2   > AMP_EPS);
+        boolean slowHas = (tauS > 0.0) && ((sf2 / sN) * (1.0 - ss2) > AMP_EPS);
+
+
+        boolean swap;
+        if      ( fastHas &&  slowHas) swap = tauF > tauS;
+        else if (!fastHas &&  slowHas) swap = tauS < slowLimit();
+        else if ( fastHas && !slowHas) swap = tauF > slowLimit();
+        else                           swap = false;
+
+        return swap ? new double[]{ss2, tauS, sf2, tauF}
+                : new double[]{sf2, tauF, ss2, tauS};
+    }
+
+    public double[] canonicalizePars(double[] pars) {
+        return pars;
+    }
+
+    protected double[] createStandardPars(double sf2, double tauF, double ss2, double tauS) {
+        double[] pars;
+
+        double sN = 1.0;
+        if (this instanceof MFModelIso2sf mfModelIso2sf) {
+            sN = mfModelIso2sf.getSN();
+        }
+        double[] stPars =  normalizeChannels(sf2, tauF, ss2, tauS, sN);
+
         int start;
         if (fitTau) {
             pars = new double[5];
@@ -110,10 +212,7 @@ public abstract class MFModelIso extends MFModel {
             pars = new double[4];
             start = 0;
         }
-        pars[start] = sf2;
-        pars[start + 1] = tauf;
-        pars[start + 2] = ss2;
-        pars[start + 3] = taus;
+        System.arraycopy(stPars, 0, pars, start, stPars.length);
 
         return pars;
     }

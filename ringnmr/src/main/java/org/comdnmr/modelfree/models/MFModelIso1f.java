@@ -107,16 +107,19 @@ public class MFModelIso1f extends MFModelIso1 {
     }
 
     @Override
-    public boolean checkParConstraints() {
-        return tauF < tauM;
+    public double constraintPenalty() {
+        double range = 0.5 * tauM;
+        if (!(range > 0.0)) {
+            return 0.0;
+        }
+        return sq(Math.max(0.0, tauF - range) / range);
     }
-
     @Override
     public double[] getStart() {
         if (includeEx) {
-            return getParValues(targetTau, 0.5, 0.5 * SLOW_LIMIT, 2.0);
+            return getParValues(targetTau, 0.5, 0.5 * slowLimit(), 2.0);
         } else {
-            return getParValues(targetTau, 0.5, 0.5 * SLOW_LIMIT);
+            return getParValues(targetTau, 0.5, 0.5 * slowLimit());
         }
     }
 
@@ -132,9 +135,9 @@ public class MFModelIso1f extends MFModelIso1 {
     @Override
     public double[] getUpper() {
         if (includeEx) {
-            return getParValues(tauUpper(), 1.0, SLOW_LIMIT, 100.0);
+            return getParValues(tauUpper(), 1.0, slowLimit(), 100.0);
         } else {
-            return getParValues(tauUpper(), 1.0, SLOW_LIMIT);
+            return getParValues(tauUpper(), 1.0, slowLimit());
 
         }
     }

@@ -10,15 +10,23 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.math3.optim.PointValuePair;
+import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
+import org.comdnmr.data.DataIO;
 import org.comdnmr.data.DynamicsSource;
+import org.comdnmr.datasets.ParameterSet;
 import org.comdnmr.modelfree.*;
 import org.comdnmr.modelfree.RelaxFit.DiffusionType;
 import org.comdnmr.modelfree.models.*;
+import org.comdnmr.util.CoMDOptions;
 import org.comdnmr.util.CoMDPreferences;
 import org.junit.Test;
 import org.junit.Assert;
+import org.nmrfx.chemistry.Atom;
+import org.nmrfx.chemistry.MoleculeFactory;
+import org.nmrfx.chemistry.relax.OrderParSet;
 
 /**
  *
@@ -26,7 +34,7 @@ import org.junit.Assert;
  */
 public class DRefineTest {
 
-//    private final double[] guesses = {0.75 * Di, Di, 1.25 * Di, Math.PI / 2, Math.PI / 2, Math.PI / 2};
+    //    private final double[] guesses = {0.75 * Di, Di, 1.25 * Di, Math.PI / 2, Math.PI / 2, Math.PI / 2};
 //    private final double[] guesses = {4.4170 * 1e7, 4.5832 * 1e7, 6.0129 * 1e7, Math.toRadians(98.06),
 //            Math.toRadians(68.64), Math.toRadians(77.42)};
     private final double[] fields = {400.0e6, 500e6, 600e6, 700e6, 800.0e6};
@@ -132,14 +140,14 @@ public class DRefineTest {
         double[] omegas = new double[hFreqs.length * 2 + 1];
 
         for (int i = 0; i < hFreqs.length; i++) {
-            omegas[i * 2 + 1] = 1.0e6* hFreqs[i] * RelaxEquations.GAMMA_D / RelaxEquations.GAMMA_H * 2.0 * Math.PI;
+            omegas[i * 2 + 1] = 1.0e6 * hFreqs[i] * RelaxEquations.GAMMA_D / RelaxEquations.GAMMA_H * 2.0 * Math.PI;
             omegas[i * 2 + 2] = omegas[i * 2 + 1] * 2;
         }
         Arrays.sort(omegas);
         double[] pars = {7.0, 1.0};
         var jValues = model.calc(omegas, pars);
         for (int i = 0; i < omegas.length; i++) {
-            System.out.printf("%9.4f %9.4f\n", omegas[i]*1.0e-9, Math.log10(jValues[i]*1.0e9));
+            System.out.printf("%9.4f %9.4f\n", omegas[i] * 1.0e-9, Math.log10(jValues[i] * 1.0e9));
         }
     }
 
@@ -151,14 +159,14 @@ public class DRefineTest {
         double[] omegas = new double[hFreqs.length * 2 + 1];
 
         for (int i = 0; i < hFreqs.length; i++) {
-            omegas[i * 2 + 1] = 1.0e6* hFreqs[i] * RelaxEquations.GAMMA_D / RelaxEquations.GAMMA_H * 2.0 * Math.PI;
+            omegas[i * 2 + 1] = 1.0e6 * hFreqs[i] * RelaxEquations.GAMMA_D / RelaxEquations.GAMMA_H * 2.0 * Math.PI;
             omegas[i * 2 + 2] = omegas[i * 2 + 1] * 2;
         }
         Arrays.sort(omegas);
         double[] pars = {12.411, 0.471, 44.9e-3};
         var jValues = model.calc(omegas, pars);
         for (int i = 0; i < omegas.length; i++) {
-            System.out.printf("%9.4f %9.4f\n", omegas[i]*1.0e-9, Math.log10(jValues[i]*1.0e9));
+            System.out.printf("%9.4f %9.4f\n", omegas[i] * 1.0e-9, Math.log10(jValues[i] * 1.0e9));
         }
     }
 
@@ -200,23 +208,290 @@ public class DRefineTest {
             }
             molDataRes.clear();
             MolDataValues resData = molData.get(key);
-            if (!resData.getData().isEmpty()) {
-                resData.setTestModel(model);
-                molDataRes.put(key, molData.get(key));
-                relaxFit.setRelaxData(molDataRes);
-                double[] start = model.getStart();
-                double[] lower = model.getLower();
-                double[] upper = model.getUpper();
-                Optional<PointValuePair> fitOpt = relaxFit.fitResidueToModel(start, lower, upper, 1);
-                fitOpt.ifPresent(fitResult -> {
-                    double[] values = fitResult.getPoint();
-                    double score = fitResult.getValue();
-                    for (double val : values) {
-                        System.out.print(val + " ");
-                    }
-                    System.out.println(score + " " + key);
-                });
+            doModelFit(model, relaxFit, resData, key, null);
+        }
+    }
+
+    double[] doModelFit(MFModelIso model, RelaxFit relaxFit, MolDataValues resData, String key, double[] start) {
+        Map<String, MolDataValues> molDataRes = new TreeMap<>();
+        double[] values = null;
+        if (!resData.getData().isEmpty()) {
+            resData.setTestModel(model);
+            molDataRes.put(key, resData);
+            relaxFit.setRelaxData(molDataRes);
+            if (start == null) {
+                start = model.getStart();
             }
+            double[] lower = model.getLower();
+            double[] upper = model.getUpper();
+            Optional<PointValuePair> fitOpt = relaxFit.fitResidueToModel(start, lower, upper, 1);
+            if (fitOpt.isPresent()) {
+                values = fitOpt.get().getPoint();
+                Score score = relaxFit.score(values, true);
+                values = model.getStandardPars(values);
+            }
+            relaxFit.reportValue(values);
+        }
+        return values;
+    }
+
+    double[] getCurrentTruePars(ParameterSet parameterSet) {
+        double tauM = parameterSet.tauM();
+        double tauS = parameterSet.modelParams().get("Tau_s");
+        double tauF = parameterSet.modelParams().get("Tau_f");
+        double ss2 = parameterSet.modelParams().get("Ss2");
+        double sf2 = parameterSet.modelParams().get("Sf2");
+        double[] parValues = {tauM, sf2, tauF, ss2, tauS};
+        return parValues;
+    }
+
+    private void dumpCRLB(double[] crlb, String message) {
+        if (crlb != null) {
+            System.out.print(message + ": ");
+            for (int i = 0; i < crlb.length; i++) {
+                System.out.print(" " + crlb[i]);
+            }
+            System.out.println();
+        } else {
+            System.out.println("crlb null");
+        }
+
+    }
+
+    public void dumpFit(double[] values, double[] parValues, List<String> parNames) {
+        System.out.println("Par Fit Known");
+        for (int i = 0; i < values.length; i++) {
+            System.out.printf("%s %.4f %.4f\n", parNames.get(i), values[i], parValues[i]);
+        }
+
+    }
+
+    @Test
+    public void testModel2sf() throws IOException {
+        File file = new File("src/test/data/sim_relax_data.csv");
+        DataIO.loadRelaxationTextFile(file);
+        FitR1R2NOEModel fitModel = new FitR1R2NOEModel();
+        var data = fitModel.getData(false);
+        File truthFile = new File("src/test/data/sim_relax_truth.csv");
+        List<ParameterSet> parameterSets = ParameterSet.fromFile(truthFile, "2sf");
+        Map<Integer, ParameterSet> parameterSetMap = new HashMap<>();
+        for (ParameterSet parameterSet : parameterSets) {
+            parameterSetMap.put(parameterSet.residueNumber(), parameterSet);
+        }
+
+        RelaxFit relaxFit = new RelaxFit();
+        double tau = 10.0;
+        MFModelIso2sf model = new MFModelIso2sf(true, tau, 0.1, false);
+
+        for (var d : data.entrySet()) {
+            String key = d.getKey();
+            if (!key.equals("1:37.N")) {
+                continue;
+            }
+            System.out.println(key);
+            Integer residueNum = Integer.valueOf(key.split(":")[1].split("\\.")[0]);
+            ParameterSet parameterSet = parameterSetMap.get(residueNum);
+            double[] parValues = getCurrentTruePars(parameterSet);
+            var parNames = model.getParNames();
+
+            MolDataValues molDataValues = d.getValue();
+            IO.println(data.get(key));
+
+            double[] crlb = relaxFit.calcCRLB(molDataValues, model);
+            dumpCRLB(crlb, "crlb with start");
+            relaxFit.setUseLambda(true);
+            double lambdaScale = 0.125;
+            relaxFit.setLambdas(lambdaScale);
+            model.updateCRLB(crlb);
+
+            double[] values = doModelFit(model, relaxFit, molDataValues, key, null);
+            System.out.println("Pass 1 Fit");
+            dumpFit(values, parValues, parNames);
+            crlb = relaxFit.calcCRLB(molDataValues, model, values);
+            model.updateCRLB(crlb);
+            dumpCRLB(crlb, "crlb after pass 1 fit");
+            model.updateTermWeights();
+
+            values = doModelFit(model, relaxFit, molDataValues, key, values);
+            System.out.println("Pass 2 Fit");
+            dumpFit(values, parValues, parNames);
+            crlb = relaxFit.calcCRLB(molDataValues, model, values);
+            dumpCRLB(crlb, "crlb after pass 2 fit");
+            model.updateTermWeights();
+
+            values = doModelFit(model, relaxFit, molDataValues, key, values);
+            System.out.println("Pass 3 Fit");
+            dumpFit(values, parValues, parNames);
+            crlb = relaxFit.calcCRLB(molDataValues, model, values);
+            dumpCRLB(crlb, "crlb after pass 3 fit");
+
+            MFModelIso2sf.ThresholdedPars tPars = model.calcThreshold(crlb, 1.0);
+            System.out.println(tPars);
+            if (tPars.anyChanged()) {
+                model.applyThreshold(tPars);
+                relaxFit.setLambdas(0.0);
+                values = doModelFit(model, relaxFit, molDataValues, key, values);
+                dumpFit(values, parValues, parNames);
+                crlb = relaxFit.calcCRLB(molDataValues, model, values);
+                dumpCRLB(crlb, "crlb after pass 3 fit");
+            }
+
+            Assert.assertArrayEquals(parValues, values, 0.1);
+        }
+    }
+
+    public R1R2NOEStructureValues getData(String fileName) throws IOException {
+        File file = new File(fileName);
+        DataIO.loadRelaxationTextFile(file);
+        FitR1R2NOEModel fitModel = new FitR1R2NOEModel();
+        var data = fitModel.getData(false);
+        return data;
+    }
+
+    @Test
+    public void testModel2sfReg() throws IOException {
+        File truthFile = new File("src/test/data/trial_truth.csv");
+        List<ParameterSet> parameterSets = ParameterSet.fromFile(truthFile, "2sf");
+        Map<Integer, ParameterSet> parameterSetMap = new HashMap<>();
+        for (ParameterSet parameterSet : parameterSets) {
+            parameterSetMap.put(parameterSet.residueNumber(), parameterSet);
+        }
+
+        double tau = 10.0;
+        double lambdaScale = 32.0;
+        double stringency = 0.5;
+        boolean fitTauM = true;
+
+        FitSpec.Builder<?> builder;
+        builder = new RegularizationFitSpec.Builder()
+                .useMedian(true)
+                .lambdaScale(lambdaScale)
+                .fitTauM(fitTauM)
+                .tauM(10.1)
+                .tauMFraction(0.5)
+                .stringency(stringency)
+                .bootstrapMode(FitSpec.BootstrapMode.PARAMETRIC)
+                .complexityMode(FitSpec.ComplexityMode.HYBRID)
+                .nReplicates(10);
+
+        FitSpec fitSpec = builder.build();
+        Map<String, OrderParSet> orderParSetMap = new ConcurrentHashMap<>();
+        CoMDOptions options = new CoMDOptions(true);
+        int nTry = 5;
+
+        System.out.println("NTRY " + nTry + " " + options.getStartRadius());
+
+
+        List<Score> results = new ArrayList<>();
+        List<String> parNames = null;
+        double[] parValues = null;
+        int iter = -1;
+        List<String> rowInfo = new ArrayList<>();
+        int nSeeds = 10;
+        Map<String, ModelFitResult[]> fitResults = new HashMap<>();
+        for (int s = 0; s < nSeeds; s++) {
+            iter++;
+            var mol = MoleculeFactory.getActive();
+            if (mol != null) {
+                mol.relaxationSetMap().clear();
+                for (Atom atom : mol.getAtomArray()) {
+                    atom.getRelaxationData().clear();     // exact accessor name may differ
+                }
+            }
+            MFModelIso2sf model = new MFModelIso2sf(fitTauM, tau, 0.25, false);
+            parNames = model.getParNames();
+            var data = getData("src/test/data/trial_relax_n0.5_s" + s + ".csv");
+            for (var d : data.entrySet()) {
+                String key = d.getKey();
+                if (!key.equals("1:37.N")) {
+                    continue;
+                }
+                ModelFitResult[] modelFitResults = fitResults.computeIfAbsent(key, k -> new ModelFitResult[nSeeds]);
+                Integer residueNum = Integer.valueOf(key.split(":")[1].split("\\.")[0]);
+                ParameterSet parameterSet = parameterSetMap.get(residueNum);
+                parValues = getCurrentTruePars(parameterSet);
+
+                MolDataValues molDataValues = d.getValue();
+                RelaxFit relaxFit = fitSpec.initRelaxFit(key, molDataValues);
+                System.out.printf("iter %d  nData %d  nJ %d%n",
+                        s, molDataValues.getData().size(), molDataValues.getNSpectralDensities());
+                System.out.printf("iter %d seed %d  wTerm2 %.6f  wTerm3 %.6f  sf2 %.4f ss2 %.4f tauF %.4f tauS %.4f%n",
+                        iter, s, model.getWTerm2(), model.getWTerm3(),
+                        model.getSf2(), model.getSs2(), model.getTauF(), model.getTauS());
+
+
+
+                model.applyThreshold(null);
+
+
+                relaxFit.setRelaxData(key, molDataValues);
+                molDataValues.setTestModel(model);
+
+                ModelFitResult fitResult = fitSpec.fit(key, molDataValues, orderParSetMap);
+                modelFitResults[s] = fitResult;
+                RegularizationFitSpec.FitOnceResult fitOnceResult = ((RegularizationFitSpec) fitSpec).doFit(model, relaxFit, molDataValues, key, null, nTry);
+
+
+                if (true) {
+                    System.out.println("FIT " +  fitResult.orderPar().toString());
+                    Score score = fitOnceResult.score();
+                    double[] crlb = fitOnceResult.crlb();
+
+                    int kS = MFModelIso2sf.ORDERPARS.TAUS.index();
+                    int kSs2 = MFModelIso2sf.ORDERPARS.SS2.index();
+                    double cS = crlb[kS];
+                    double cSs2 = crlb[kSs2];
+                    int start = fitTauM ? 1 : 0;
+                    double tM = fitTauM ? score.getPars()[0] : 10.0;
+                    double sf2 = score.getPars()[start];
+                    double tF = score.getPars()[start+1];
+                    double ss2 = score.getPars()[start+2];
+                    double tS = score.getPars()[start+3];
+                    double snrS = (cS > 0.0 && !Double.isInfinite(cS)) ? tS / cS : 0.0;
+
+                    System.out.printf("CRLBDIAG key %s try %d tauS %.6f cS %.6e snrS %.4f ss2 %.6f css2 %.6f tauF %.6f sf2 %.6f tauM %.6f keep %s rms %.3f%n",
+                            key, 0, tS, cS, snrS, ss2, cSs2, tF, sf2, tM,
+                            (snrS < lambdaScale ? "WOULD_SNAP" : "keep"), score.rms());
+                }
+
+                dumpFit(fitOnceResult.score().getPars(), parValues, parNames);
+                results.add(fitOnceResult.score());
+                rowInfo.add(key + " " + s);
+
+            }
+        }
+
+        for (var entry : fitResults.entrySet()) {
+            String key = entry.getKey();
+            ModelFitResult[] modelFitResults = entry.getValue();
+            for (String par : parNames) {
+                DescriptiveStatistics dStat = new DescriptiveStatistics();
+                DescriptiveStatistics eStat = new DescriptiveStatistics();
+                for (int i = 0; i < modelFitResults.length; i++) {
+                    ModelFitResult modelFitResult = modelFitResults[i];
+                    Double v = modelFitResult.orderPar().getValue(par);
+                    Double err = modelFitResult.orderPar().getError(par);
+                    dStat.addValue(v);
+                    eStat.addValue(err);
+                }
+                System.out.printf("%7s %7.4f %7.4f %7.4f\n", par, dStat.getMean(), dStat.getStandardDeviation(), eStat.getPercentile(50));
+            }
+        }
+
+        for (var name : parNames) {
+            System.out.printf("%s ", name);
+        }
+        System.out.println("rms");
+        for (var v : parValues) {
+            System.out.printf("%.4f ", v);
+        }
+        System.out.println("0.0");
+        for (int i=0;i<rowInfo.size();i++) {
+            Score score = results.get(i);
+            for (double v : score.getPars()) {
+                System.out.printf("%.4f ", v);
+            }
+            System.out.printf("%.4f %s\n", score.rms(),rowInfo.get(i));
         }
     }
 
@@ -331,7 +606,7 @@ public class DRefineTest {
         relaxFit.setRelaxData(molData);
         relaxFit.setDiffusionType(DiffusionType.ANISOTROPIC);
         double[] pars = {4.4170 * 1e7, 4.5832 * 1e7, 6.0129 * 1e7, Math.toRadians(98.06),
-            Math.toRadians(68.64), Math.toRadians(77.42)};
+                Math.toRadians(68.64), Math.toRadians(77.42)};
 
         double value = relaxFit.valueDMat(pars, null);
         System.out.println("value " + value);

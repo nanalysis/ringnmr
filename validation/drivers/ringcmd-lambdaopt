@@ -1,0 +1,7 @@
+#!/bin/sh
+# Launcher for the lambdaopt dist. The dist's own ringcmd uses [[ -v ]],
+# which bash 3.2 (/bin/sh on this Mac) cannot parse.
+dir=/Users/brucejohnson/Development/nanalysis/ringnmr-lambdaopt/ringnmr/target/ringnmr-1.41-bin/ringnmr-1.41
+exec java -Djava.awt.headless=true -mx2048m \
+  -cp "$dir/ringnmr-1.41.jar:$dir/lib/Manifest.jar" \
+  org.comdnmr.datasets.RingCmd ${1+"$@"}

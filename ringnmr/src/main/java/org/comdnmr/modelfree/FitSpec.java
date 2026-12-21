@@ -102,6 +102,8 @@ public abstract class FitSpec {
      */
     protected final R1R2NOEMolDataValues.J0Mode j0Mode;
 
+    protected final FitSpec.ComplexityMode complexityMode;
+
     /**
      * Registry mapping human-readable method names to their corresponding
      * {@code FitSpec} subclass. Insertion order is preserved via
@@ -138,6 +140,7 @@ public abstract class FitSpec {
         this.useMedian = builder.useMedian;
         this.fixedSeed = builder.fixedSeed;
         this.j0Mode = builder.j0Mode;
+        this.complexityMode = builder.complexityMode;
     }
 
     /**
@@ -230,18 +233,30 @@ public abstract class FitSpec {
      * @return a {@link Score} summarizing the fit quality and best-fit parameters
      * @throws RuntimeException if the optimizer fails to converge
      */
-    protected Score runFit(RelaxFit relaxFit, MFModelIso model, double[] start, int nTry) {
+    public Score runFit(RelaxFit relaxFit, MFModelIso model, double[] start, int nTry) {
         if (start == null) {
             start = model.getStart();
         }
-        double[] lower = getLower(model);
+        double[] lower = model.getLower();
         double[] upper = model.getUpper();
+        fixStart(start, lower, upper);
 
         Optional<PointValuePair> result = relaxFit.fitResidueToModel(start, lower, upper, nTry);
         if (result.isEmpty()) {
             throw new RuntimeException("Could not generate fit result.");
         }
-        return relaxFit.score(result.get().getPoint(), true);
+        double[] values = model.canonicalizePars(result.get().getPoint());
+
+        return relaxFit.score(values, true);
+
+    }
+
+    protected void fixStart(double[] start, double[] lower, double[] upper) {
+        for (int i=0;i<lower.length;i++) {
+            if ((start[i] < lower[i] ) || (start[i] > upper[i])) {
+                start[i] = (lower[i] + upper[i]) / 2.0;
+            }
+        }
     }
 
     // ── TOML serialization ──────────────────────────────────────────────
@@ -356,6 +371,22 @@ public abstract class FitSpec {
             return String.format("%c%s", name.charAt(0), name.substring(1).toLowerCase());
         }
     }
+    public enum ComplexityMode {
+        TERMS,
+        PARAMETER,
+        HYBRID;
+
+        /**
+         * Returns a title-cased representation (e.g. "TERMS").
+         *
+         * @return the display name
+         */
+        @Override
+        public String toString() {
+            String name = name();
+            return String.format("%c%s", name.charAt(0), name.substring(1).toLowerCase());
+        }
+    }
 
     /**
      * The chemical moiety type being analyzed, which determines the
@@ -421,7 +452,7 @@ public abstract class FitSpec {
      * @param data measured relaxation values
      * @return a ready-to-use {@link RelaxFit}
      */
-    protected RelaxFit initRelaxFit(String key, MolDataValues<?> data) {
+    public RelaxFit initRelaxFit(String key, MolDataValues<?> data) {
         RelaxFit relaxFit = new RelaxFit();
         relaxFit.setFitJ(fitJ);
         if (moietyType == MoietyType.AMIDE) {
@@ -510,6 +541,8 @@ public abstract class FitSpec {
             weightMeans[j] = weightStats.getMean();
         }
 
+        double dofScale = residualDofScale(nDatapoints, nParameters);
+
         for (int k = 0; k < nParameters; k++) {
             DescriptiveStatistics parameterStats = new DescriptiveStatistics(parameters[k]);
             parameterEstimates[k] = getAverage(parameterStats);
@@ -524,9 +557,35 @@ public abstract class FitSpec {
                 covjk /= nReps;
                 variance += covjk * covjk;
             }
-            parameterErrors[k] = Math.sqrt(variance);
+            parameterErrors[k] = Math.sqrt(variance) * dofScale;
         }
         return Pair.of(parameterEstimates, parameterErrors);
+    }
+
+    /**
+     * Returns the factor that corrects a weight-resampling error estimate for
+     * residual shrinkage.
+     *
+     * <p>A weight-based bootstrap induces parameter variability only in proportion to
+     * the fit residuals, and fitting {@code p} parameters to {@code n} observations
+     * leaves residuals with expected sum of squares {@code (n - p) * sigma^2} rather
+     * than {@code n * sigma^2}. The returned {@code sqrt(n / (n - p))} undoes that.
+     * It does not apply to {@link BootstrapMode#PARAMETRIC}, which draws fresh noise
+     * rather than reweighting residuals.
+     *
+     * <p>This uses the nominal parameter count. A penalized fit has effective degrees
+     * of freedom below {@code p}, so for {@link RegularizationFitSpec} the correction
+     * overshoots - the conservative direction when penalized error bars are being
+     * compared against unpenalized ones.
+     *
+     * @param nObservations the number of fitted observations
+     * @param nParameters   the number of fitted parameters
+     * @return the multiplicative correction, or 1.0 if the fit has no residual
+     *         degrees of freedom
+     */
+    protected static double residualDofScale(int nObservations, int nParameters) {
+        int dof = nObservations - nParameters;
+        return dof <= 0 ? 1.0 : Math.sqrt((double) nObservations / dof);
     }
 
     protected static boolean[] flagSpuriousReplicates(double[] crossResiduals) {
@@ -774,6 +833,7 @@ public abstract class FitSpec {
         protected boolean fixedSeed = false;
 
         protected R1R2NOEMolDataValues.J0Mode j0Mode = R1R2NOEMolDataValues.J0Mode.INDEPENDENT;
+        protected FitSpec.ComplexityMode complexityMode = ComplexityMode.PARAMETER;
 
         // ── Default-value accessors ─────────────────────────────────────
 

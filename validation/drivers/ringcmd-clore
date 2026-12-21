@@ -1,0 +1,5 @@
+#!/bin/sh
+dir=/Users/brucejohnson/Development/nanalysis/ringnmr-lambdaopt/ringnmr/target/ringnmr-1.41-bin/ringnmr-1.41
+exec java -Djava.awt.headless=true -Dringnmr.cloreForm=true -mx2048m \
+  -cp "$dir/ringnmr-1.41.jar:$dir/lib/Manifest.jar" \
+  org.comdnmr.datasets.RingCmd ${1+"$@"}
